@@ -23,6 +23,10 @@
 #include <freetype/tttags.h>
 #include <freetype/ftmm.h>
 
+#ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
+#include <freetype/internal/services/svmm.h>
+#endif
+
 #include "hvfobjs.h"
 #include "hvferror.h"
 
@@ -484,6 +488,13 @@
     /* Clean up SFNT (this will clean up the TT_Face base class). */
     if ( sfnt )
       sfnt->done_face( tt_face );
+
+#ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
+    /* Release `face->blend`, allocated by the TrueType MM service; */
+    /* `sfnt_done_face` does not free it.                            */
+    if ( tt_face->mm )
+      ( (FT_Service_MultiMasters)tt_face->mm )->done_blend( face );
+#endif
   }
 
 #else /* !FT_CONFIG_OPTION_HVF */
