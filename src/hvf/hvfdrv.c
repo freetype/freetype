@@ -623,6 +623,28 @@
 #endif
 
 
+  /**************************************************************************
+   *
+   * @Function:
+   *   hvf_driver_init
+   *
+   * @Description:
+   *   Initialize the HVF driver.  Variation support is delegated to
+   *   services of the 'truetype' module, so refuse to load without it.
+   */
+  FT_CALLBACK_DEF( FT_Error )
+  hvf_driver_init( FT_Module  module )      /* HVF_Driver */
+  {
+    if ( !FT_Get_Module( module->library, "truetype" ) )
+    {
+      FT_ERROR(( "hvf_driver_init: cannot access 'truetype' module\n" ));
+      return FT_THROW( Missing_Module );
+    }
+
+    return FT_Err_Ok;
+  }
+
+
   FT_CALLBACK_DEF( FT_Module_Interface )
   hvf_get_interface( FT_Module    driver,    /* HVF_Driver */
                      const char*  hvf_interface )
@@ -691,7 +713,8 @@
 
       NULL,    /* module-specific interface */
 
-      NULL,                        /* FT_Module_Constructor  module_init   */
+      PUT_HVF_MODULE( hvf_driver_init ),
+                                   /* FT_Module_Constructor  module_init   */
       NULL,                        /* FT_Module_Destructor   module_done   */
       PUT_HVF_MODULE( hvf_get_interface ),
                                    /* FT_Module_Requester    get_interface */
