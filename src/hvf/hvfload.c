@@ -186,7 +186,10 @@
         /* Move-to or line-to point with pre-calculated scaling factors. */
         error = FT_GLYPHLOADER_CHECK_POINTS( ctx->loader, 1, 0 );
         if ( error )
+        {
+          ctx->error = error;
           return HVFPartRenderActionStop;
+        }
 
         n = ctx->outline->n_points;
 
@@ -211,7 +214,10 @@
         /* Quadratic curve with pre-calculated scaling factors. */
         error = FT_GLYPHLOADER_CHECK_POINTS( ctx->loader, 2, 0 );
         if ( error )
+        {
+          ctx->error = error;
           return HVFPartRenderActionStop;
+        }
 
         n = ctx->outline->n_points;
 
@@ -247,7 +253,10 @@
         /* Cubic curve with pre-calculated scaling factors. */
         error = FT_GLYPHLOADER_CHECK_POINTS( ctx->loader, 3, 0 );
         if ( error )
+        {
+          ctx->error = error;
           return HVFPartRenderActionStop;
+        }
 
         n = ctx->outline->n_points;
 
@@ -291,7 +300,10 @@
         /* Check space for contour. */
         error = FT_GLYPHLOADER_CHECK_POINTS( ctx->loader, 0, 1 );
         if ( error )
+        {
+          ctx->error = error;
           return HVFPartRenderActionStop;
+        }
         
         /* Close current contour. */
         ctx->outline->contours[ctx->outline->n_contours++] =
@@ -374,6 +386,7 @@
     /* Initialize render context. */
     context.loader     = loader;
     context.path_begun = 0;
+    context.error      = FT_Err_Ok;
 
     /* Pre-calculate scaling factors based on `FT_LOAD_NO_SCALE` flag. */
     context.x_scale_fixed =
@@ -428,11 +441,12 @@
       hvf_result = HVF_render_current_part( (HVFPartRenderer*)face->renderer,
                                             hvf_render_callback,
                                             &context );
-      if ( hvf_result != 0 )
+      if ( hvf_result != 0 || context.error )
       {
         FT_TRACE1(( "hvf_slot_load_glyph:"
                     " HVF_render_current_part failed (%d)\n", hvf_result ));
-        return FT_THROW( Invalid_Glyph_Index );
+        return context.error ? context.error
+                             : FT_THROW( Invalid_Glyph_Index );
       }
     }
     else
@@ -446,11 +460,11 @@
     {
       /* Check space for contour. */
       error = FT_GLYPHLOADER_CHECK_POINTS( loader, 0, 1 );
-      if ( !error )
-      {
-        context.outline->contours[context.outline->n_contours++] =
-          (FT_UShort)( context.outline->n_points - 1 );
-      }
+      if ( error )
+        return error;
+
+      context.outline->contours[context.outline->n_contours++] =
+        (FT_UShort)( context.outline->n_points - 1 );
     }
 
     /* Finalize glyph data with `FT_GlyphLoader`. */

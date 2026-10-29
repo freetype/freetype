@@ -115,6 +115,7 @@ FT_BEGIN_HEADER
     FT_GlyphLoader  loader;     /* Standard FreeType loader.            */
     FT_Outline*     outline;    /* Points to `loader->current.outline`. */
     FT_Bool         path_begun; /* Path state tracking.                 */
+    FT_Error        error;      /* First glyph loader error.            */
 
     /* Pre-calculated scaling factors for efficient coordinate conversion. */
     HVFXYCoord  x_scale_fixed; /* x_scale * 65536.0 (or just 65536.0) */
