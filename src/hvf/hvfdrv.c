@@ -236,9 +236,9 @@
     /* Call the underlying service. */
     error = mm->set_mm_blend( face, num_coords, coords );
     
-    /* error == -1 means "no change"; early exit. */
+    /* -1 means 'no change'; pass it on, since `ftmm.c` handles it. */
     if ( error == -1 )
-      return FT_Err_Ok;
+      return error;
     
     /* If successful, refresh our cached HVF coordinates. */
     if ( !error || error == -2 )
@@ -303,9 +303,9 @@
     /* Call the underlying service. */
     error = mm->set_var_design( face, num_coords, coords );
 
-    /* error == -1 means "no change"; early exit. */
+    /* -1 means 'no change'; pass it on, since `ftmm.c` handles it. */
     if ( error == -1 )
-      return FT_Err_Ok;
+      return error;
     
     /* If successful, refresh our cached HVF coordinates. */
     if ( !error || error == -2 )
@@ -357,9 +357,9 @@
     /* Call the underlying service. */
     error = mm->set_named_instance( face, instance_index );
 
-    /* error == -1 means "no change"; early exit. */
+    /* -1 means 'no change'; pass it on, since `ftmm.c` handles it. */
     if ( error == -1 )
-      return FT_Err_Ok;
+      return error;
     
     /* If successful, refresh our cached HVF coordinates. */
     if ( !error )
