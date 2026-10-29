@@ -241,7 +241,7 @@
       return FT_Err_Ok;
     
     /* If successful, refresh our cached HVF coordinates. */
-    if ( !error )
+    if ( !error || error == -2 )
     {
       FT_Error  refresh_error = hvf_refresh_axis_coordinates( hvf_face );
 
