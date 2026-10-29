@@ -392,6 +392,17 @@
       goto Exit;
     }
 
+    /* Require a memory-based stream; with a read-based stream,  */
+    /* `FT_FRAME_EXTRACT` would copy the entire 'hvgl' table for */
+    /* every face.                                               */
+    if ( stream->read )
+    {
+      FT_TRACE1(( "hvf_face_init:"
+                  " HVF fonts require a memory-based stream\n" ));
+      error = FT_THROW( Unknown_File_Format );
+      goto Exit;
+    }
+
     /* Mark face as scalable. */
     face->face_flags |= FT_FACE_FLAG_SCALABLE;
 
