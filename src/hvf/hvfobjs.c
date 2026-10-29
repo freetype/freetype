@@ -431,6 +431,19 @@
     if ( error )
       goto Exit;
 
+    /* Apply the named instance selected by the face index, if any. */
+    {
+      FT_UInt  instance_index = (FT_UInt)typeface_index >> 16;
+
+
+      if ( instance_index && FT_HAS_MULTIPLE_MASTERS( face ) )
+      {
+        error = FT_Set_Named_Instance( face, instance_index );
+        if ( error )
+          goto Exit;
+      }
+    }
+
     FT_TRACE2(( "hvf_face_init: HVF face initialized successfully\n" ));
 
   Exit:
