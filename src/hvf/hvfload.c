@@ -421,7 +421,7 @@
         FT_TRACE1(( "hvf_slot_load_glyph:"
                     " HVF_set_render_part failed (error %d)\n",
                     hvf_result ));
-        return FT_THROW( Invalid_Glyph_Index );
+        return FT_THROW( Invalid_Outline );
       }
 
       /* Set variation axis values for this glyph */
@@ -446,7 +446,7 @@
         FT_TRACE1(( "hvf_slot_load_glyph:"
                     " HVF_render_current_part failed (%d)\n", hvf_result ));
         return context.error ? context.error
-                             : FT_THROW( Invalid_Glyph_Index );
+                             : FT_THROW( Invalid_Outline );
       }
     }
     else
