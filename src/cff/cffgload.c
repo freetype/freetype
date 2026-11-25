@@ -696,16 +696,15 @@
 
         if ( face->horizontal.number_Of_HMetrics )
         {
-          FT_Short   horiBearingX = 0;
-          FT_UShort  horiAdvance  = 0;
+          FT_Short   dummy;
+          FT_UShort  horiAdvance = 0;
 
 
           ( (SFNT_Service)face->sfnt )->get_metrics( face, 0,
                                                      glyph_index,
-                                                     &horiBearingX,
+                                                     &dummy,
                                                      &horiAdvance );
           metrics->horiAdvance          = horiAdvance;
-          metrics->horiBearingX         = horiBearingX;
           glyph->root.linearHoriAdvance = horiAdvance;
         }
         else
