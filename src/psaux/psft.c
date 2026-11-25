@@ -52,6 +52,15 @@
 #include <freetype/internal/services/svcfftl.h>
 
 
+#ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
+#define IS_DEFAULT_INSTANCE( _face )             \
+          ( !( FT_IS_NAMED_INSTANCE( _face ) ||  \
+               FT_IS_VARIATION( _face )      ) )
+#else
+#define IS_DEFAULT_INSTANCE( _face )  1
+#endif
+
+
 #define CF2_MAX_SIZE  cf2_intToFixed( 2000 )    /* max ppem */
 
 
@@ -286,6 +295,27 @@
 
       *x_scale = 0x0400;   /* 1/64 as 16.16 */
       *y_scale = 0x0400;
+
+      /* A scaled glyph at a named instance or a variation is     */
+      /* rendered in font units instead, halved until within      */
+      /* `CF2_MAX_SIZE`, so that its points keep the fractions of */
+      /* the blend, as TrueType glyphs do; `cff_slot_load` reads  */
+      /* the scale.                                               */
+      if ( *scaled                                       &&
+           !decoder->builder.is_t1                       &&
+           !IS_DEFAULT_INSTANCE( decoder->builder.face ) )
+      {
+        FT_ULong  upm   = decoder->builder.face->units_per_EM;
+        FT_Fixed  scale = 0x10000L;
+
+
+        while ( upm * (FT_ULong)scale > (FT_ULong)CF2_MAX_SIZE )
+          scale >>= 1;
+
+        *x_scale                = scale;
+        *y_scale                = scale;
+        decoder->unhinted_scale = scale;
+      }
     }
   }
 
@@ -428,6 +458,15 @@
         error2 = cf2_checkTransform( &transform, font->unitsPerEm );
         if ( error2 )
           return error2;
+      }
+
+      /* Half a 26.6 unit makes `ps_builder_add_point` round the points */
+      /* of a glyph rendered in font units, as `FT_fixedToFdot6` rounds */
+      /* TrueType's, instead of truncating them.                        */
+      if ( decoder->unhinted_scale )
+      {
+        transform.tx = 0x200;
+        transform.ty = 0x200;
       }
 
       error2 = cf2_getGlyphOutline( font, &buf, &transform, &glyphWidth );

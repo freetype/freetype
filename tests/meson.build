@@ -74,6 +74,33 @@ test('issue-1469',
 
 ###
 
+issue_1488_fonts = [
+  custom_target('issue-1488-font-1000',
+    output: 'issue-1488-1000.otf',
+    command: [python_exe, files('issue-1488/make-fonts.py'), '@OUTPUT@', '1000'],
+    build_by_default: true,
+  ),
+  custom_target('issue-1488-font-4000',
+    output: 'issue-1488-4000.otf',
+    command: [python_exe, files('issue-1488/make-fonts.py'), '@OUTPUT@', '4000'],
+    build_by_default: true,
+  ),
+]
+
+test_issue_1488 = executable('issue-1488',
+  files('issue-1488/main.c'),
+  dependencies: freetype_dep,
+)
+
+test('issue-1488',
+  test_issue_1488,
+  depends: issue_1488_fonts,
+  args: issue_1488_fonts,
+  suite: 'regression',
+)
+
+###
+
 if harfbuzz_opt == 'YES' or harfbuzz_opt == 'dynamic'
   issue_1441_c_args = []
   if harfbuzz_opt == 'dynamic'
