@@ -526,14 +526,9 @@
         t1glyph->linearHoriAdvance = metrics->horiAdvance;
 
         if ( font_offset.x || font_offset.y )
-        {
           FT_Outline_Translate( &t1glyph->outline,
                                 font_offset.x,
                                 font_offset.y );
-
-          metrics->horiAdvance += font_offset.x;
-          metrics->vertAdvance += font_offset.y;
-        }
 #endif
 
         if ( ( load_flags & FT_LOAD_NO_SCALE ) == 0 || force_scaling )

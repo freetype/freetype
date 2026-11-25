@@ -582,14 +582,9 @@
       cidglyph->linearHoriAdvance = metrics->horiAdvance;
 
       if ( font_offset.x || font_offset.y )
-      {
         FT_Outline_Translate( &cidglyph->outline,
                               font_offset.x,
                               font_offset.y );
-
-        metrics->horiAdvance += font_offset.x;
-        metrics->vertAdvance += font_offset.y;
-      }
 
       if ( ( load_flags & FT_LOAD_NO_SCALE ) == 0 || scaled )
       {
