@@ -116,7 +116,6 @@ FT_BEGIN_HEADER
    *
    */
 
-  /* TODO: make this a CF2_ArrStack and add a deep copy method */
   enum
   {
     CF2_MAX_HINT_EDGES = CF2_MAX_HINTS * 2
@@ -137,12 +136,11 @@ FT_BEGIN_HEADER
     FT_Bool  hinted;
 
     CF2_Fixed  scale;
-    CF2_UInt   count;
 
     /* start search from this index */
     CF2_UInt  lastIndex;
 
-    CF2_HintRec  edge[CF2_MAX_HINT_EDGES]; /* 192 */
+    CF2_ArrStackRec  edge;  /* array of `CF2_HintRec` */
 
   } CF2_HintMapRec, *CF2_HintMap;
 
@@ -163,6 +161,8 @@ FT_BEGIN_HEADER
                     CF2_HintMap   initialMap,
                     CF2_ArrStack  hintMoves,
                     CF2_Fixed     scale );
+  FT_LOCAL( void )
+  cf2_hintmap_finalize( CF2_HintMap  hintmap );
   FT_LOCAL( void )
   cf2_hintmap_build( CF2_HintMap   hintmap,
                      CF2_ArrStack  hStemHintArray,

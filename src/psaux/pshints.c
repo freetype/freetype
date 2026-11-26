@@ -286,6 +286,40 @@
     hintmap->initialHintMap = initialMap;
     /* will clear in `cf2_hintmap_adjustHints' */
     hintmap->hintMoves      = hintMoves;
+
+    cf2_arrstack_init( &hintmap->edge,
+                       font->memory,
+                       &font->error,
+                       sizeof ( CF2_HintRec ) );
+  }
+
+
+  FT_LOCAL_DEF( void )
+  cf2_hintmap_finalize( CF2_HintMap  hintmap )
+  {
+    cf2_arrstack_finalize( &hintmap->edge );
+  }
+
+
+  static void
+  cf2_hintmap_copy( CF2_HintMap        dst,
+                    const CF2_HintMap  src )
+  {
+    if ( dst == src )
+      return;
+
+    dst->font           = src->font;
+    dst->initialHintMap = src->initialHintMap;
+    dst->hintMoves      = src->hintMoves;
+    dst->isValid        = src->isValid;
+    dst->hinted         = src->hinted;
+    dst->scale          = src->scale;
+
+    cf2_arrstack_copy( &dst->edge, &src->edge );
+    if ( cf2_arrstack_size( &dst->edge ) == cf2_arrstack_size( &src->edge ) )
+      dst->lastIndex = src->lastIndex;
+    else
+      dst->lastIndex = 0;
   }
 
 
@@ -300,14 +334,16 @@
   cf2_hintmap_dump( CF2_HintMap  hintmap )
   {
 #ifdef FT_DEBUG_LEVEL_TRACE
-    CF2_UInt  i;
+    size_t    i;
+    size_t    count = cf2_arrstack_size( &hintmap->edge );
+    CF2_Hint  edges = (CF2_Hint)cf2_arrstack_getBuffer( &hintmap->edge );
 
 
     FT_TRACE6(( "  index  csCoord  dsCoord  scale  flags\n" ));
 
-    for ( i = 0; i < hintmap->count; i++ )
+    for ( i = 0; i < count; i++ )
     {
-      CF2_Hint  hint = &hintmap->edge[i];
+      CF2_Hint  hint = &edges[i];
 
 
       FT_TRACE6(( "  %3zu    %7.2f  %7.2f  %5d  %s%s%s%s\n",
@@ -331,7 +367,10 @@
   cf2_hintmap_map( CF2_HintMap  hintmap,
                    CF2_Fixed    csCoord )
   {
-    if ( hintmap->count == 0 || !hintmap->hinted )
+    size_t  count = cf2_arrstack_size( &hintmap->edge );
+
+
+    if ( count == 0 || !hintmap->hinted )
     {
       /* there are no hints; use uniform scale and zero offset */
       return FT_MulFix( csCoord, hintmap->scale );
@@ -339,29 +378,29 @@
     else
     {
       /* start linear search from last hit */
-      CF2_UInt  i = hintmap->lastIndex;
+      CF2_UInt            i    = hintmap->lastIndex;
+      const CF2_HintRec*  edge =
+        (const CF2_HintRec*)cf2_arrstack_getBuffer( &hintmap->edge );
 
 
-      FT_ASSERT( hintmap->lastIndex < CF2_MAX_HINT_EDGES );
+      FT_ASSERT( hintmap->lastIndex < count );
 
       /* search up */
-      while ( i < hintmap->count - 1                  &&
-              csCoord >= hintmap->edge[i + 1].csCoord )
+      while ( i < count - 1 && csCoord >= edge[i + 1].csCoord )
         i += 1;
 
       /* search down */
-      while ( i > 0 && csCoord < hintmap->edge[i].csCoord )
+      while ( i > 0 && csCoord < edge[i].csCoord )
         i -= 1;
 
       hintmap->lastIndex = i;
 
-      if ( i == 0 && csCoord < hintmap->edge[0].csCoord )
+      if ( i == 0 && csCoord < edge[0].csCoord )
       {
         /* special case for points below first edge: use uniform scale */
-        return ADD_INT32( FT_MulFix( SUB_INT32( csCoord,
-                                                hintmap->edge[0].csCoord ),
+        return ADD_INT32( FT_MulFix( SUB_INT32( csCoord, edge[0].csCoord ),
                                      hintmap->scale ),
-                          hintmap->edge[0].dsCoord );
+                          edge[0].dsCoord );
       }
       else
       {
@@ -369,10 +408,9 @@
          * Note: entries with duplicate csCoord are allowed.
          * Use edge[i], the highest entry where csCoord >= entry[i].csCoord
          */
-        return ADD_INT32( FT_MulFix( SUB_INT32( csCoord,
-                                                hintmap->edge[i].csCoord ),
-                                     hintmap->edge[i].scale ),
-                          hintmap->edge[i].dsCoord );
+        return ADD_INT32( FT_MulFix( SUB_INT32( csCoord, edge[i].csCoord ),
+                                     edge[i].scale ),
+                          edge[i].dsCoord );
       }
     }
   }
@@ -395,10 +433,15 @@
   static void
   cf2_hintmap_adjustHints( CF2_HintMap  hintmap )
   {
-    size_t  i, j;
+    size_t    i, j;
+    size_t    count = cf2_arrstack_size( &hintmap->edge );
+    CF2_Hint  edge  = (CF2_Hint)cf2_arrstack_getBuffer( &hintmap->edge );
 
 
     cf2_arrstack_clear( hintmap->hintMoves );      /* working storage */
+
+    if ( count == 0 )
+      return;
 
     /*
      * First pass is bottom-up (font hint order) without look-ahead.
@@ -408,9 +451,9 @@
      * and process them in second pass.
      */
 
-    for ( i = 0; i < hintmap->count; i++ )
+    for ( i = 0; i < count; i++ )
     {
-      FT_Bool  isPair = cf2_hint_isPair( &hintmap->edge[i] );
+      FT_Bool  isPair = cf2_hint_isPair( &edge[i] );
 
       /* final amount to move edge or edge pair */
       CF2_Fixed  move = 0;
@@ -422,16 +465,16 @@
       /* index of upper edge (same value for ghost hint) */
       j = isPair ? i + 1 : i;
 
-      FT_ASSERT( j < hintmap->count );
-      FT_ASSERT( cf2_hint_isValid( &hintmap->edge[i] ) );
-      FT_ASSERT( cf2_hint_isValid( &hintmap->edge[j] ) );
-      FT_ASSERT( cf2_hint_isLocked( &hintmap->edge[i] ) ==
-                   cf2_hint_isLocked( &hintmap->edge[j] ) );
+      FT_ASSERT( j < count );
+      FT_ASSERT( cf2_hint_isValid( &edge[i] ) );
+      FT_ASSERT( cf2_hint_isValid( &edge[j] ) );
+      FT_ASSERT( cf2_hint_isLocked( &edge[i] ) ==
+                   cf2_hint_isLocked( &edge[j] ) );
 
-      dsCoord_i = hintmap->edge[i].dsCoord;
-      dsCoord_j = hintmap->edge[j].dsCoord;
+      dsCoord_i = edge[i].dsCoord;
+      dsCoord_j = edge[j].dsCoord;
 
-      if ( !cf2_hint_isLocked( &hintmap->edge[i] ) )
+      if ( !cf2_hint_isLocked( &edge[i] ) )
       {
         /* hint edge is not locked, we can adjust it */
         CF2_Fixed  fracDown = cf2_fixedFraction( dsCoord_i );
@@ -461,25 +504,23 @@
         /* are synthetic                                                */
         /* TODO: doesn't seem a big effect; for now, reduce the code    */
 #if 0
-        if ( i == 0                                        ||
-             cf2_hint_isSynthetic( &hintmap->edge[i - 1] ) )
+        if ( i == 0 || cf2_hint_isSynthetic( &edge[i - 1] ) )
           downMinCounter = 0;
 
-        if ( j >= hintmap->count - 1                       ||
-             cf2_hint_isSynthetic( &hintmap->edge[j + 1] ) )
+        if ( j >= count - 1 || cf2_hint_isSynthetic( &edge[j + 1] ) )
           upMinCounter = 0;
 #endif
 
         /* is there room to move up?                                    */
         /* there is if we are at top of array or the next edge is at or */
         /* beyond proposed move up?                                     */
-        if ( j >= hintmap->count - 1                         ||
-             hintmap->edge[j + 1].dsCoord >=
+        if ( j >= count - 1                                  ||
+             edge[j + 1].dsCoord >=
                ADD_INT32( dsCoord_j, moveUp + upMinCounter ) )
         {
           /* there is room to move up; is there also room to move down? */
           if ( i == 0                                              ||
-               hintmap->edge[i - 1].dsCoord <=
+               edge[i - 1].dsCoord <=
                  ADD_INT32( dsCoord_i, moveDown - downMinCounter ) )
           {
             /* move smaller absolute amount */
@@ -492,7 +533,7 @@
         {
           /* is there room to move down? */
           if ( i == 0                                              ||
-               hintmap->edge[i - 1].dsCoord <=
+               edge[i - 1].dsCoord <=
                  ADD_INT32( dsCoord_i, moveDown - downMinCounter ) )
           {
             move     = moveDown;
@@ -512,9 +553,9 @@
         /* them for second pass.                                           */
         /* Do this only if there is an unlocked edge above (which could    */
         /* possibly move).                                                 */
-        if ( saveEdge                                    &&
-             j < hintmap->count - 1                      &&
-             !cf2_hint_isLocked( &hintmap->edge[j + 1] ) )
+        if ( saveEdge                           &&
+             j < count - 1                      &&
+             !cf2_hint_isLocked( &edge[j + 1] ) )
         {
           CF2_HintMoveRec  savedMove;
 
@@ -527,42 +568,38 @@
         }
 
         /* move the edge(s) */
-        hintmap->edge[i].dsCoord = ADD_INT32( dsCoord_i, move );
+        edge[i].dsCoord = ADD_INT32( dsCoord_i, move );
         if ( isPair )
-          hintmap->edge[j].dsCoord = ADD_INT32( dsCoord_j, move );
+          edge[j].dsCoord = ADD_INT32( dsCoord_j, move );
       }
 
       /* assert there are no overlaps in device space;     */
       /* ignore tests if there was overflow (that is, if   */
       /* operands have the same sign but the sum does not) */
-      FT_ASSERT( i == 0                                                   ||
-                 ( ( dsCoord_i ^ move ) >= 0                    &&
-                   ( dsCoord_i ^ hintmap->edge[i].dsCoord ) < 0 )         ||
-                 hintmap->edge[i - 1].dsCoord <= hintmap->edge[i].dsCoord );
-      FT_ASSERT( i < j                                                ||
-                 ( ( dsCoord_j ^ move ) >= 0                    &&
-                   ( dsCoord_j ^ hintmap->edge[j].dsCoord ) < 0 )     ||
-                 hintmap->edge[i].dsCoord <= hintmap->edge[j].dsCoord );
+      FT_ASSERT( i == 0                                  ||
+                 ( ( dsCoord_i ^ move ) >= 0           &&
+                   ( dsCoord_i ^ edge[i].dsCoord ) < 0 ) ||
+                 edge[i - 1].dsCoord <= edge[i].dsCoord  );
+      FT_ASSERT( i < j                                   ||
+                 ( ( dsCoord_j ^ move ) >= 0           &&
+                   ( dsCoord_j ^ edge[j].dsCoord ) < 0 ) ||
+                 edge[i].dsCoord <= edge[j].dsCoord      );
 
       /* adjust the scales, avoiding divide by zero */
       if ( i > 0 )
       {
-        if ( hintmap->edge[i].csCoord != hintmap->edge[i - 1].csCoord )
-          hintmap->edge[i - 1].scale =
-            FT_DivFix( SUB_INT32( hintmap->edge[i].dsCoord,
-                                  hintmap->edge[i - 1].dsCoord ),
-                       SUB_INT32( hintmap->edge[i].csCoord,
-                                  hintmap->edge[i - 1].csCoord ) );
+        if ( edge[i].csCoord != edge[i - 1].csCoord )
+          edge[i - 1].scale =
+            FT_DivFix( SUB_INT32( edge[i].dsCoord, edge[i - 1].dsCoord ),
+                       SUB_INT32( edge[i].csCoord, edge[i - 1].csCoord ) );
       }
 
       if ( isPair )
       {
-        if ( hintmap->edge[j].csCoord != hintmap->edge[j - 1].csCoord )
-          hintmap->edge[j - 1].scale =
-            FT_DivFix( SUB_INT32( hintmap->edge[j].dsCoord,
-                                  hintmap->edge[j - 1].dsCoord ),
-                       SUB_INT32( hintmap->edge[j].csCoord,
-                                  hintmap->edge[j - 1].csCoord ) );
+        if ( edge[j].csCoord != edge[j - 1].csCoord )
+          edge[j - 1].scale =
+            FT_DivFix( SUB_INT32( edge[j].dsCoord, edge[j - 1].dsCoord ),
+                       SUB_INT32( edge[j].csCoord, edge[j - 1].csCoord ) );
 
         i += 1;     /* skip upper edge on next loop */
       }
@@ -579,22 +616,21 @@
       j = hintMove->j;
 
       /* this was tested before the push, above */
-      FT_ASSERT( j < hintmap->count - 1 );
+      FT_ASSERT( j < count - 1 );
 
       /* is there room to move up? */
-      if ( hintmap->edge[j + 1].dsCoord >=
-             ADD_INT32( hintmap->edge[j].dsCoord,
+      if ( edge[j + 1].dsCoord >=
+             ADD_INT32( edge[j].dsCoord,
                         hintMove->moveUp + CF2_MIN_COUNTER ) )
       {
         /* there is more room now, move edge up */
-        hintmap->edge[j].dsCoord = ADD_INT32( hintmap->edge[j].dsCoord,
-                                              hintMove->moveUp );
+        edge[j].dsCoord = ADD_INT32( edge[j].dsCoord, hintMove->moveUp );
 
-        if ( cf2_hint_isPair( &hintmap->edge[j] ) )
+        if ( cf2_hint_isPair( &edge[j] ) )
         {
           FT_ASSERT( j > 0 );
-          hintmap->edge[j - 1].dsCoord =
-            ADD_INT32( hintmap->edge[j - 1].dsCoord, hintMove->moveUp );
+          edge[j - 1].dsCoord = ADD_INT32( edge[j - 1].dsCoord,
+                                           hintMove->moveUp );
         }
       }
     }
@@ -607,7 +643,9 @@
                           CF2_Hint     bottomHintEdge,
                           CF2_Hint     topHintEdge )
   {
-    CF2_UInt  indexInsert;
+    size_t    indexInsert;
+    size_t    count = cf2_arrstack_size( &hintmap->edge );
+    CF2_Hint  edge  = (CF2_Hint)cf2_arrstack_getBuffer( &hintmap->edge );
 
     /* set default values, then check for edge hints */
     FT_Bool   isPair         = TRUE;
@@ -640,9 +678,9 @@
 
     /* linear search to find index value of insertion point */
     indexInsert = 0;
-    for ( ; indexInsert < hintmap->count; indexInsert++ )
+    for ( ; indexInsert < count; indexInsert++ )
     {
-      if ( hintmap->edge[indexInsert].csCoord >= firstHintEdge->csCoord )
+      if ( edge[indexInsert].csCoord >= firstHintEdge->csCoord )
         break;
     }
 
@@ -665,20 +703,20 @@
      * Overlap also occurs when darkening stem hints that are close.
      *
      */
-    if ( indexInsert < hintmap->count )
+    if ( indexInsert < count )
     {
       /* we are inserting before an existing edge:    */
       /* verify that an existing edge is not the same */
-      if ( hintmap->edge[indexInsert].csCoord == firstHintEdge->csCoord )
+      if ( edge[indexInsert].csCoord == firstHintEdge->csCoord )
         return; /* ignore overlapping stem hint */
 
       /* verify that a new pair does not straddle the next edge */
-      if ( isPair                                                        &&
-           hintmap->edge[indexInsert].csCoord <= secondHintEdge->csCoord )
+      if ( isPair                                               &&
+           edge[indexInsert].csCoord <= secondHintEdge->csCoord )
         return; /* ignore overlapping stem hint */
 
       /* verify that we are not inserting between paired edges */
-      if ( cf2_hint_isPairTop( &hintmap->edge[indexInsert] ) )
+      if ( cf2_hint_isPairTop( &edge[indexInsert] ) )
         return; /* ignore overlapping stem hint */
     }
 
@@ -735,45 +773,62 @@
     if ( indexInsert > 0 )
     {
       /* we are inserting after an existing edge */
-      if ( firstHintEdge->dsCoord < hintmap->edge[indexInsert - 1].dsCoord )
+      if ( firstHintEdge->dsCoord < edge[indexInsert - 1].dsCoord )
         return;
     }
 
-    if ( indexInsert < hintmap->count )
+    if ( indexInsert < count )
     {
       /* we are inserting before an existing edge */
       if ( isPair )
       {
-        if ( secondHintEdge->dsCoord > hintmap->edge[indexInsert].dsCoord )
+        if ( secondHintEdge->dsCoord > edge[indexInsert].dsCoord )
           return;
       }
       else
       {
-        if ( firstHintEdge->dsCoord > hintmap->edge[indexInsert].dsCoord )
+        if ( firstHintEdge->dsCoord > edge[indexInsert].dsCoord )
           return;
       }
     }
 
     /* make room to insert */
     {
-      CF2_UInt  iSrc = hintmap->count - 1;
-      CF2_UInt  iDst = isPair ? hintmap->count + 1 : hintmap->count;
+      size_t  delta     = isPair ? 2 : 1;
+      size_t  newCount  = count + delta;
+      size_t  moveCount = count - indexInsert;
 
-      CF2_UInt  count = hintmap->count - indexInsert;
 
-
-      if ( iDst >= CF2_MAX_HINT_EDGES )
+      if ( newCount > CF2_MAX_HINT_EDGES )
       {
         FT_TRACE4(( "cf2_hintmap_insertHint: too many hintmaps\n" ));
         return;
       }
 
-      while ( count-- )
-        hintmap->edge[iDst--] = hintmap->edge[iSrc--];
+      if ( newCount > hintmap->edge.allocated )
+      {
+        size_t  newAlloc = hintmap->edge.allocated * 2 + 8;
+
+
+        if ( newAlloc > CF2_MAX_HINT_EDGES )
+          newAlloc = CF2_MAX_HINT_EDGES;
+        if ( newAlloc < newCount )
+          newAlloc = newCount;
+
+        if ( !cf2_arrstack_reserve( &hintmap->edge, newAlloc ) )
+          return;
+      }
+
+      cf2_arrstack_setCount( &hintmap->edge, newCount );
+      edge = (CF2_Hint)cf2_arrstack_getBuffer( &hintmap->edge );
+
+      if ( moveCount > 0 )
+        FT_MEM_MOVE( &edge[indexInsert + delta],
+                     &edge[indexInsert],
+                     moveCount * sizeof ( CF2_HintRec ) );
 
       /* insert first edge */
-      hintmap->edge[indexInsert] = *firstHintEdge;         /* copy struct */
-      hintmap->count            += 1;
+      edge[indexInsert] = *firstHintEdge;         /* copy struct */
 
       FT_TRACE7(( "  Inserting hint %.2f (%.2f)\n",
                   firstHintEdge->csCoord / 65536.0,
@@ -782,8 +837,7 @@
       if ( isPair )
       {
         /* insert second edge */
-        hintmap->edge[indexInsert + 1] = *secondHintEdge;  /* copy struct */
-        hintmap->count                += 1;
+        edge[indexInsert + 1] = *secondHintEdge;  /* copy struct */
 
         FT_TRACE7(( "  Inserting hint %.2f (%.2f)\n",
                     secondHintEdge->csCoord / 65536.0,
@@ -860,7 +914,7 @@
     }
 
     /* begin by clearing the map */
-    hintmap->count     = 0;
+    cf2_arrstack_clear( &hintmap->edge );
     hintmap->lastIndex = 0;
 
     /* make a copy of the hint mask so we can modify it */
@@ -967,10 +1021,13 @@
       /* Apply a heuristic that inserts a point for (0,0), unless it's     */
       /* already covered by a mapping.  This locks the baseline for glyphs */
       /* that have no baseline hints.                                      */
+      size_t    count = cf2_arrstack_size( &hintmap->edge );
+      CF2_Hint  edges = (CF2_Hint)cf2_arrstack_getBuffer( &hintmap->edge );
 
-      if ( hintmap->count == 0                           ||
-           hintmap->edge[0].csCoord > 0                  ||
-           hintmap->edge[hintmap->count - 1].csCoord < 0 )
+
+      if ( count == 0                   ||
+           edges[0].csCoord > 0         ||
+           edges[count - 1].csCoord < 0 )
       {
         /* all edges are above 0 or all edges are below 0; */
         /* construct a locked edge hint at 0               */
@@ -1063,21 +1120,25 @@
     /* if we use them again, we'll locate them in the same position    */
     if ( !initialMap )
     {
-      for ( i = 0; i < hintmap->count; i++ )
+      size_t    count = cf2_arrstack_size( &hintmap->edge );
+      CF2_Hint  edges = (CF2_Hint)cf2_arrstack_getBuffer( &hintmap->edge );
+
+
+      for ( i = 0; i < count; i++ )
       {
-        if ( !cf2_hint_isSynthetic( &hintmap->edge[i] ) )
+        if ( !cf2_hint_isSynthetic( &edges[i] ) )
         {
           /* Note: include both valid and invalid edges            */
           /* Note: top and bottom edges are copied back separately */
           CF2_StemHint  stemhint = (CF2_StemHint)
                           cf2_arrstack_getPointer( hStemHintArray,
-                                                   hintmap->edge[i].index );
+                                                   edges[i].index );
 
 
-          if ( cf2_hint_isTop( &hintmap->edge[i] ) )
-            stemhint->maxDS = hintmap->edge[i].dsCoord;
+          if ( cf2_hint_isTop( &edges[i] ) )
+            stemhint->maxDS = edges[i].dsCoord;
           else
-            stemhint->minDS = hintmap->edge[i].dsCoord;
+            stemhint->minDS = edges[i].dsCoord;
 
           stemhint->used = TRUE;
         }
@@ -1166,6 +1227,10 @@
   FT_LOCAL_DEF( void )
   cf2_glyphpath_finalize( CF2_GlyphPath  glyphpath )
   {
+    cf2_hintmap_finalize( &glyphpath->hintMap );
+    cf2_hintmap_finalize( &glyphpath->firstHintMap );
+    cf2_hintmap_finalize( &glyphpath->initialHintMap );
+
     cf2_arrstack_finalize( &glyphpath->hintMoves );
   }
 
@@ -1716,7 +1781,7 @@
                          FALSE );
 
     /* save a copy of current HintMap to use when drawing initial point */
-    glyphpath->firstHintMap = glyphpath->hintMap;     /* structure copy */
+    cf2_hintmap_copy( &glyphpath->firstHintMap, &glyphpath->hintMap );
   }
 
 
@@ -1796,8 +1861,8 @@
 
     if ( glyphpath->elemIsQueued )
     {
-      FT_ASSERT( cf2_hintmap_isValid( &glyphpath->hintMap ) ||
-                 glyphpath->hintMap.count == 0              );
+      FT_ASSERT( cf2_hintmap_isValid( &glyphpath->hintMap )         ||
+                 cf2_arrstack_size( &glyphpath->hintMap.edge ) == 0 );
 
       cf2_glyphpath_pushPrevElem( glyphpath,
                                   &glyphpath->hintMap,
@@ -1884,8 +1949,8 @@
 
     if ( glyphpath->elemIsQueued )
     {
-      FT_ASSERT( cf2_hintmap_isValid( &glyphpath->hintMap ) ||
-                 glyphpath->hintMap.count == 0              );
+      FT_ASSERT( cf2_hintmap_isValid( &glyphpath->hintMap )         ||
+                 cf2_arrstack_size( &glyphpath->hintMap.edge ) == 0 );
 
       cf2_glyphpath_pushPrevElem( glyphpath,
                                   &glyphpath->hintMap,

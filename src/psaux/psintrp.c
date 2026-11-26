@@ -2646,6 +2646,7 @@
                              &counterMask,
                              0,
                              FALSE );
+          cf2_hintmap_finalize( &counterHintMap );
         }
         break;
 

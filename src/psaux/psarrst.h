@@ -74,6 +74,12 @@ FT_BEGIN_HEADER
   FT_LOCAL( void )
   cf2_arrstack_setCount( CF2_ArrStack  arrstack,
                          size_t        numElements );
+  FT_LOCAL( FT_Bool )
+  cf2_arrstack_reserve( CF2_ArrStack  arrstack,
+                        size_t        numElements );
+  FT_LOCAL( void )
+  cf2_arrstack_copy( CF2_ArrStack        dst,
+                     const CF2_ArrStack  src );
   FT_LOCAL( void )
   cf2_arrstack_clear( CF2_ArrStack  arrstack );
   FT_LOCAL( size_t )

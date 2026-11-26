@@ -141,14 +141,53 @@
   {
     FT_ASSERT( arrstack );
 
-    if ( numElements > arrstack->allocated )
-    {
-      /* expand the allocation first */
-      if ( !cf2_arrstack_setNumElements( arrstack, numElements ) )
-        return;
-    }
+    if ( !cf2_arrstack_reserve( arrstack, numElements ) )
+      return;
 
     arrstack->count = numElements;
+  }
+
+
+  /* ensure allocation is at least `numElements`; */
+  /* return false on memory error                 */
+  FT_LOCAL_DEF( FT_Bool )
+  cf2_arrstack_reserve( CF2_ArrStack  arrstack,
+                        size_t        numElements )
+  {
+    FT_ASSERT( arrstack );
+
+    if ( numElements > arrstack->allocated )
+      return cf2_arrstack_setNumElements( arrstack, numElements );
+
+    return TRUE;
+  }
+
+
+  /* make a deep copy of `src` into `dst`; clears `dst` on memory error */
+  FT_LOCAL_DEF( void )
+  cf2_arrstack_copy( CF2_ArrStack        dst,
+                     const CF2_ArrStack  src )
+  {
+    FT_ASSERT( dst && src );
+    FT_ASSERT( dst->sizeItem == src->sizeItem );
+
+    if ( dst == src )
+      return;
+
+    if ( src->count == 0 )
+    {
+      dst->count = 0;
+      return;
+    }
+
+    if ( !cf2_arrstack_reserve( dst, src->count ) )
+    {
+      dst->count = 0;
+      return;
+    }
+
+    FT_MEM_COPY( dst->ptr, src->ptr, src->count * src->sizeItem );
+    dst->count = src->count;
   }
 
 
