@@ -2948,6 +2948,10 @@
     if ( !face )
       return FT_THROW( Invalid_Face_Handle );
 
+    /* do not let the reference count wrap around */
+    if ( face->internal->refcount == FT_UINT_MAX )
+      return FT_THROW( Too_Many_References );
+
     face->internal->refcount++;
 
     return FT_Err_Ok;
@@ -5488,6 +5492,10 @@
   {
     if ( !library )
       return FT_THROW( Invalid_Library_Handle );
+
+    /* do not let the reference count wrap around */
+    if ( library->refcount == FT_UINT_MAX )
+      return FT_THROW( Too_Many_References );
 
     library->refcount++;
 
