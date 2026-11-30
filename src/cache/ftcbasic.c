@@ -331,6 +331,10 @@
 #endif
     if ( !error )
     {
+      /* do not let the reference count wrap around */
+      if ( anode && node->ref_count == FT_USHORT_MAX )
+        return FT_THROW( Too_Many_References );
+
       *aglyph = FTC_INODE( node )->glyph;
 
       if ( anode )
@@ -395,6 +399,10 @@
                            error );
     if ( !error )
     {
+      /* do not let the reference count wrap around */
+      if ( anode && node->ref_count == FT_USHORT_MAX )
+        return FT_THROW( Too_Many_References );
+
       *aglyph = FTC_INODE( node )->glyph;
 
       if ( anode )
@@ -513,6 +521,13 @@
     if ( error )
       goto Exit;
 
+    /* do not let the reference count wrap around */
+    if ( anode && node->ref_count == FT_USHORT_MAX )
+    {
+      error = FT_THROW( Too_Many_References );
+      goto Exit;
+    }
+
     *ansbit = FTC_SNODE( node )->sbits +
               ( gindex - FTC_GNODE( node )->gindex );
 
@@ -580,6 +595,13 @@
                            error );
     if ( error )
       goto Exit;
+
+    /* do not let the reference count wrap around */
+    if ( anode && node->ref_count == FT_USHORT_MAX )
+    {
+      error = FT_THROW( Too_Many_References );
+      goto Exit;
+    }
 
     *ansbit = FTC_SNODE( node )->sbits +
               ( gindex - FTC_GNODE( node )->gindex );

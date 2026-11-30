@@ -387,10 +387,13 @@
       {
         FT_ULong  size;
         FT_Error  error;
+        FT_Bool   unlocked = FT_BOOL( !ftcsnode->ref_count );
 
 
-        ftcsnode->ref_count++;  /* lock node to prevent flushing */
-                                /* in retry loop                 */
+        /* a referenced node is already locked */
+        if ( unlocked )
+          ftcsnode->ref_count++;  /* lock node to prevent flushing */
+                                  /* in retry loop                 */
 
         FTC_CACHE_TRYLOOP( cache )
         {
@@ -398,7 +401,8 @@
         }
         FTC_CACHE_TRYLOOP_END( list_changed )
 
-        ftcsnode->ref_count--;  /* unlock the node */
+        if ( unlocked )
+          ftcsnode->ref_count--;  /* unlock the node */
 
         if ( error )
           result = 0;
