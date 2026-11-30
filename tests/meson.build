@@ -99,4 +99,24 @@ if harfbuzz_opt == 'YES' or harfbuzz_opt == 'dynamic'
   )
 endif
 
+###
+
+issue_1494_font = custom_target('issue-1494-font',
+  output: 'issue-1494.otf',
+  command: [python_exe, files('issue-1494/make-fonts.py'), '@OUTPUT@'],
+  build_by_default: true,
+)
+
+test_issue_1494 = executable('issue-1494',
+  files('issue-1494/main.c'),
+  dependencies: freetype_dep,
+)
+
+test('issue-1494',
+  test_issue_1494,
+  depends: issue_1494_font,
+  args: [issue_1494_font],
+  suite: 'regression',
+)
+
 # EOF
