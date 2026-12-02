@@ -682,7 +682,7 @@
     if ( in_contour != 0 )
       goto Fail;
 
-    border->valid = TRUE;
+    border->valid = FT_BOOL( border->num_points );
 
   Exit:
     *anum_points   = num_points;
@@ -702,10 +702,9 @@
                            FT_Outline*      outline )
   {
     /* copy point locations */
-    if ( border->num_points )
-      FT_ARRAY_COPY( outline->points + outline->n_points,
-                     border->points,
-                     border->num_points );
+    FT_ARRAY_COPY( outline->points + outline->n_points,
+                   border->points,
+                   border->num_points );
 
     /* copy tags */
     {
