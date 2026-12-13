@@ -2202,7 +2202,7 @@
 #endif /* TT_CONFIG_OPTION_EMBEDDED_BITMAPS */
 
 
-  static FT_Error
+  static void
   tt_loader_init( TT_Loader     loader,
                   TT_Size       size,
                   TT_GlyphSlot  glyph,
@@ -2214,12 +2214,36 @@
 
     FT_ZERO( loader );
 
+    loader->face   = face;
+    loader->size   = size;
+    loader->glyph  = (FT_GlyphSlot)glyph;
+    loader->stream = face->root.stream;
+
+    if ( glyf_table_only )
+      goto Exit;
+
+    /* get face's glyph loader */
+    {
+      FT_GlyphLoader  gloader = glyph->internal->loader;
+
+
+      FT_GlyphLoader_Rewind( gloader );
+      loader->gloader = gloader;
+    }
+
 #ifdef TT_USE_BYTECODE_INTERPRETER
 
-    /* load execution context */
-    if ( IS_HINTED( load_flags ) && !glyf_table_only )
+    /* cancel hinting due to previous errors */
+    if ( size->bytecode_ready > 0 ||
+         size->cvt_ready > 0      )
     {
-      FT_Error        error;
+      load_flags |= FT_LOAD_NO_HINTING;
+      goto Exit;
+    }
+
+    /* load execution context */
+    if ( IS_HINTED( load_flags ) )
+    {
       TT_ExecContext  exec;
       FT_Render_Mode  mode      = FT_LOAD_TARGET_MODE( load_flags );
       FT_Bool         grayscale = FT_BOOL( mode != FT_RENDER_MODE_MONO );
@@ -2229,16 +2253,16 @@
 #endif
 
 
-      if ( size->bytecode_ready > 0 )
-        return size->bytecode_ready;
       if ( size->bytecode_ready < 0 )
       {
         FT_Bool  pedantic = FT_BOOL( load_flags & FT_LOAD_PEDANTIC );
 
 
-        error = tt_size_init_bytecode( size, pedantic );
-        if ( error )
-          return error;
+        if ( tt_size_init_bytecode( size, pedantic ) )
+        {
+          load_flags |= FT_LOAD_NO_HINTING;
+          goto Exit;
+        }
       }
 
       exec = size->context;
@@ -2275,24 +2299,27 @@
         reexecute       = TRUE;
       }
 
-      if ( size->cvt_ready > 0 )
-        return size->cvt_ready;
       if ( size->cvt_ready < 0 || reexecute )
       {
-        error = tt_size_run_prep( size );
-        if ( error )
-          return error;
+        if ( tt_size_run_prep( size ) )
+        {
+          load_flags |= FT_LOAD_NO_HINTING;
+          goto Exit;
+        }
       }
-
-      TT_Load_Context( exec, face, size );
 
       /* check whether the cvt program has disabled hinting */
       if ( size->GS.instruct_control & 1 )
+      {
         load_flags |= FT_LOAD_NO_HINTING;
+        goto Exit;
+      }
 
       /* check whether GS modifications should be reverted */
       if ( size->GS.instruct_control & 2 )
         size->GS = tt_default_graphics_state;
+
+      TT_Load_Context( exec, face, size );
 
 #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
       /*
@@ -2336,27 +2363,8 @@
 
 #endif /* TT_USE_BYTECODE_INTERPRETER */
 
-    /* get face's glyph loader */
-    if ( !glyf_table_only )
-    {
-      FT_GlyphLoader  gloader = glyph->internal->loader;
-
-
-      FT_GlyphLoader_Rewind( gloader );
-      loader->gloader = gloader;
-    }
-
+  Exit:
     loader->load_flags = (FT_ULong)load_flags;
-
-    loader->face   = face;
-    loader->size   = size;
-    loader->glyph  = (FT_GlyphSlot)glyph;
-    loader->stream = face->root.stream;
-
-    loader->composites.head = NULL;
-    loader->composites.tail = NULL;
-
-    return FT_Err_Ok;
   }
 
 
@@ -2409,7 +2417,7 @@
                  FT_Int32      load_flags )
   {
     TT_Face       face = (TT_Face)glyph->face;
-    FT_Error      error;
+    FT_Error      error = FT_Err_Ok;
     TT_LoaderRec  loader;
 
 
@@ -2434,7 +2442,7 @@
 
 
           /* for the bbox we need the header only */
-          (void)tt_loader_init( &loader, size, glyph, load_flags, TRUE );
+          tt_loader_init( &loader, size, glyph, load_flags, TRUE );
           (void)load_truetype_glyph( &loader, glyph_index, 0, TRUE );
           tt_loader_done( &loader );
           glyph->linearHoriAdvance = loader.linear;
@@ -2638,9 +2646,7 @@
 
 #endif /* TT_CONFIG_OPTION_VARC */
 
-    error = tt_loader_init( &loader, size, glyph, load_flags, FALSE );
-    if ( error )
-      goto Exit;
+    tt_loader_init( &loader, size, glyph, load_flags, FALSE );
 
 #ifdef FT_CONFIG_OPTION_INCREMENTAL
     /* The incremental interface accepts glyph indices beyond   */
@@ -2692,7 +2698,7 @@
 
 #ifdef TT_USE_BYTECODE_INTERPRETER
 
-      if ( IS_HINTED( load_flags ) )
+      if ( IS_HINTED( loader.load_flags ) )
       {
         glyph->control_data = loader.exec->glyphIns;
         glyph->control_len  = loader.exec->glyphSize;
