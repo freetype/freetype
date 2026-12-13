@@ -792,17 +792,22 @@
 
     internal->transform_flags = 0;
 
-    if ( !matrix || !FT_Matrix_Check( matrix ) )
+    if ( !matrix )
     {
       internal->transform_matrix.xx = 0x10000L;
       internal->transform_matrix.xy = 0;
       internal->transform_matrix.yx = 0;
       internal->transform_matrix.yy = 0x10000L;
-
-      matrix = &internal->transform_matrix;
     }
     else
-      internal->transform_matrix = *matrix;
+    {
+      internal->transform_matrix.xx = (FT_Int32)matrix->xx;
+      internal->transform_matrix.xy = (FT_Int32)matrix->xy;
+      internal->transform_matrix.yx = (FT_Int32)matrix->yx;
+      internal->transform_matrix.yy = (FT_Int32)matrix->yy;
+    }
+
+    matrix = &internal->transform_matrix;
 
     /* set transform_flags bit flag 0 if `matrix' isn't the identity */
     if ( ( matrix->xy | matrix->yx ) ||
@@ -814,11 +819,14 @@
     {
       internal->transform_delta.x = 0;
       internal->transform_delta.y = 0;
-
-      delta = &internal->transform_delta;
     }
     else
-      internal->transform_delta = *delta;
+    {
+      internal->transform_delta.x = (FT_Int32)delta->x;
+      internal->transform_delta.y = (FT_Int32)delta->y;
+    }
+
+    delta = &internal->transform_delta;
 
     /* set transform_flags bit flag 1 if `delta' isn't the null vector */
     if ( delta->x | delta->y )
