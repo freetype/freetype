@@ -768,8 +768,7 @@
            cmap->cur_start == 0xFFFFU        &&
            cmap->cur_end   == 0xFFFFU        )
       {
-        TT_Face   face  = (TT_Face)FT_CMAP_FACE( cmap );
-        FT_Byte*  limit = face->cmap_table + face->cmap_size;
+        FT_Byte*  limit = cmap->cmap.limit;
 
 
         if ( offset && p + offset + 2 > limit )
@@ -802,7 +801,7 @@
   tt_cmap4_next( TT_CMap4  cmap )
   {
     TT_Face   face  = (TT_Face)FT_CMAP_FACE( cmap );
-    FT_Byte*  limit = face->cmap_table + face->cmap_size;
+    FT_Byte*  limit = cmap->cmap.limit;
 
     FT_UInt  charcode;
 
@@ -1107,7 +1106,7 @@
                             FT_Bool     next )
   {
     TT_Face   face  = (TT_Face)FT_CMAP_FACE( cmap );
-    FT_Byte*  limit = face->cmap_table + face->cmap_size;
+    FT_Byte*  limit = cmap->limit;
 
 
     FT_UInt    num_segs2, start, end, offset;
@@ -1236,7 +1235,7 @@
                             FT_Bool     next )
   {
     TT_Face   face  = (TT_Face)FT_CMAP_FACE( cmap );
-    FT_Byte*  limit = face->cmap_table + face->cmap_size;
+    FT_Byte*  limit = cmap->limit;
 
     FT_UInt   num_segs2, start, end, offset;
     FT_Int    delta;
@@ -3911,6 +3910,7 @@
   tt_face_add_dmap( TT_Face        face,
                     FT_CMap_Class  clazz,
                     FT_Pointer     init_data,
+                    FT_Byte*       limit,
                     FT_CharMap     charmap,
                     FT_Int         flags )
   {
@@ -3924,6 +3924,7 @@
     if ( error )
       return error;
 
+    ((TT_CMap)cmap)->limit = limit;
     ((TT_CMap)cmap)->flags = flags;
 
     if ( FT_QRENEW_ARRAY( face->dmap_charmaps, count, count + 1 ) )
@@ -4429,7 +4430,7 @@
 
               if ( is_dmap )
                 new_error = tt_face_add_dmap( face, (FT_CMap_Class)clazz,
-                                              cmap, &charmap,
+                                              cmap, limit, &charmap,
                                               (FT_Int)error );
               else
                 new_error = FT_CMap_New( (FT_CMap_Class)clazz,
@@ -4437,8 +4438,9 @@
 
               if ( !new_error && !is_dmap )
               {
-                /* it is simpler to directly set `flags' than adding */
-                /* a parameter to FT_CMap_New                        */
+                /* it is simpler to directly set `flags' and `limit' */
+                /* than adding parameters to FT_CMap_New             */
+                ((TT_CMap)ttcmap)->limit = limit;
                 ((TT_CMap)ttcmap)->flags = (FT_Int)error;
               }
 

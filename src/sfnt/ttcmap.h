@@ -34,6 +34,7 @@ FT_BEGIN_HEADER
   {
     FT_CMapRec     cmap;
     FT_Byte*       data;        /* pointer to in-memory cmap table */
+    FT_Byte*       limit;       /* end of the containing table     */
     FT_Int         flags;       /* for format 4 only               */
     FT_CMap_Class  cmap_class;  /* class before applying 'DMAP'    */
     FT_CMap        dmap;        /* overriding 'DMAP' subtable      */
