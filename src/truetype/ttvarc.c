@@ -3539,11 +3539,11 @@
             /* 26.6 * 16.16 = 42.22; >> 22 gives 26.6.             */
 #ifdef FT_INT64
             internal->transform_delta.x =
-              (FT_Pos)( ( (FT_Int64)composed_delta.x * x_scale +
-                          0x200000L ) >> 22 );
+              (FT_Pos)( ADD_INT64( MUL_INT64( composed_delta.x, x_scale ),
+                                   0x200000L ) >> 22 );
             internal->transform_delta.y =
-              (FT_Pos)( ( (FT_Int64)composed_delta.y * y_scale +
-                          0x200000L ) >> 22 );
+              (FT_Pos)( ADD_INT64( MUL_INT64( composed_delta.y, y_scale ),
+                                   0x200000L ) >> 22 );
 #else
             internal->transform_delta.x =
               FT_MulDiv( composed_delta.x, x_scale, 0x400000L );
