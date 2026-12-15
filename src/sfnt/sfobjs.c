@@ -661,7 +661,7 @@
     {
       FT_Memory  memory = face->root.memory;
 
-      FT_ULong  fvar_len;
+      FT_ULong  fvar_len = 0;
 
       FT_ULong  version;
       FT_ULong  offset;
