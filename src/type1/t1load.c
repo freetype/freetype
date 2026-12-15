@@ -1848,7 +1848,9 @@
       /* counter specified for `T1_Add_Table' acts as the value      */
       if ( loader->subrs_hash )
       {
-        ft_hash_num_insert( idx, count, loader->subrs_hash, memory );
+        error = ft_hash_num_insert( idx, count, loader->subrs_hash, memory );
+        if ( error )
+          goto Fail;
         idx = count;
       }
 
