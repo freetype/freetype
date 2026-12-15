@@ -150,11 +150,12 @@
        */
 
       blues->emBoxBottomEdge.csCoord = emBoxBottom - CF2_FIXED_EPSILON;
-      blues->emBoxBottomEdge.dsCoord = cf2_fixedRound(
-                                         FT_MulFix(
-                                           blues->emBoxBottomEdge.csCoord,
-                                           blues->scale ) ) -
-                                       CF2_MIN_COUNTER;
+      blues->emBoxBottomEdge.dsCoord =
+        SUB_INT32( cf2_fixedRound(
+                     FT_MulFix(
+                       blues->emBoxBottomEdge.csCoord,
+                       blues->scale ) ),
+                   CF2_MIN_COUNTER );
       blues->emBoxBottomEdge.scale   = blues->scale;
       blues->emBoxBottomEdge.flags   = CF2_GhostBottom |
                                        CF2_Locked |
@@ -203,8 +204,12 @@
       /* adjust both edges of top zone upward by twice darkening amount */
       if ( i != 0 )
       {
-        blues->zone[blues->count].csTopEdge    += 2 * font->darkenY;
-        blues->zone[blues->count].csBottomEdge += 2 * font->darkenY;
+        blues->zone[blues->count].csTopEdge =
+          ADD_INT32( blues->zone[blues->count].csTopEdge,
+                     2 * font->darkenY );
+        blues->zone[blues->count].csBottomEdge =
+          ADD_INT32( blues->zone[blues->count].csBottomEdge,
+                     2 * font->darkenY );
       }
 
       /* first `BlueValue' is bottom zone; others are top */
@@ -328,7 +333,8 @@
           flatFamilyEdge = familyBlues[j];
 
           /* adjust edges of top zone upward by twice darkening amount */
-          flatFamilyEdge += 2 * font->darkenY;      /* bottom edge */
+          flatFamilyEdge = ADD_INT32( flatFamilyEdge,
+                                      2 * font->darkenY ); /* bottom edge */
 
           diff = cf2_fixedAbs( SUB_INT32( flatEdge, flatFamilyEdge ) );
 
@@ -418,16 +424,18 @@
     {
       if ( blues->zone[i].bottomZone )
         blues->zone[i].dsFlatEdge = cf2_fixedRound(
-                                      FT_MulFix(
-                                        blues->zone[i].csFlatEdge,
-                                        blues->scale ) -
-                                      blues->boost );
+                                      SUB_LONG(
+                                        FT_MulFix(
+                                          blues->zone[i].csFlatEdge,
+                                          blues->scale ),
+                                        blues->boost ) );
       else
         blues->zone[i].dsFlatEdge = cf2_fixedRound(
-                                      FT_MulFix(
-                                        blues->zone[i].csFlatEdge,
-                                        blues->scale ) +
-                                      blues->boost );
+                                      ADD_LONG(
+                                        FT_MulFix(
+                                          blues->zone[i].csFlatEdge,
+                                          blues->scale ),
+                                        blues->boost ) );
     }
   }
 
@@ -530,7 +538,8 @@
             /* guarantee minimum of 1 pixel overshoot */
             dsNew = FT_MAX(
                       cf2_fixedRound( topHintEdge->dsCoord ),
-                      blues->zone[i].dsFlatEdge + cf2_intToFixed( 1 ) );
+                      ADD_INT32( blues->zone[i].dsFlatEdge,
+                                 cf2_intToFixed( 1 ) ) );
           }
 
           else

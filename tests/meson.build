@@ -146,4 +146,15 @@ test('issue-1494',
   suite: 'regression',
 )
 
+###
+
+test_psblues_overflow = executable('psblues-overflow',
+  files([ 'psblues-overflow/main.c' ]),
+  dependencies: freetype_dep,
+)
+
+test('psblues-overflow',
+  test_psblues_overflow,
+  suite: 'regression')
+
 # EOF
