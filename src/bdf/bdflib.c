@@ -1499,12 +1499,12 @@
     while ( bytes )
     {
       /* try to find the start of the line */
-      while ( start < avail && buf[start] < ' ' )
+      while ( start < avail && ( buf[start] == '\n' || buf[start] == '\r' ) )
         start++;
 
       /* try to find the end of the line */
       end = start + 1;
-      while (   end < avail && buf[end] >= ' ' )
+      while ( end < avail && buf[end] != '\n' && buf[end] != '\r' )
         end++;
 
       /* if we hit the end of the buffer, try shifting its content */
