@@ -1497,7 +1497,8 @@ THE SOFTWARE.
           point_size_prop    = pcf_find_property( face, "POINT_SIZE" );
           average_width_prop = pcf_find_property( face, "AVERAGE_WIDTH" );
 
-          if ( point_size_prop && average_width_prop )
+          if ( point_size_prop    && !point_size_prop->isString    &&
+               average_width_prop && !average_width_prop->isString )
           {
             if ( average_width_prop->value.l >= point_size_prop->value.l )
             {
@@ -1574,7 +1575,7 @@ THE SOFTWARE.
                                               face->accel.fontDescent ) );
 
         prop = pcf_find_property( face, "AVERAGE_WIDTH" );
-        if ( prop )
+        if ( prop && !prop->isString )
         {
 #ifdef FT_DEBUG_LEVEL_TRACE
           if ( prop->value.l < 0 )
@@ -1596,7 +1597,7 @@ THE SOFTWARE.
         }
 
         prop = pcf_find_property( face, "POINT_SIZE" );
-        if ( prop )
+        if ( prop && !prop->isString )
         {
 #ifdef FT_DEBUG_LEVEL_TRACE
           if ( prop->value.l < 0 )
@@ -1616,7 +1617,7 @@ THE SOFTWARE.
         }
 
         prop = pcf_find_property( face, "PIXEL_SIZE" );
-        if ( prop )
+        if ( prop && !prop->isString )
         {
 #ifdef FT_DEBUG_LEVEL_TRACE
           if ( prop->value.l < 0 )
@@ -1633,7 +1634,7 @@ THE SOFTWARE.
         }
 
         prop = pcf_find_property( face, "RESOLUTION_X" );
-        if ( prop )
+        if ( prop && !prop->isString )
         {
 #ifdef FT_DEBUG_LEVEL_TRACE
           if ( prop->value.l < 0 )
@@ -1650,7 +1651,7 @@ THE SOFTWARE.
         }
 
         prop = pcf_find_property( face, "RESOLUTION_Y" );
-        if ( prop )
+        if ( prop && !prop->isString )
         {
 #ifdef FT_DEBUG_LEVEL_TRACE
           if ( prop->value.l < 0 )
