@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""Add HVAR or VVAR to the static VARC/gvar fixture using only stdlib.
+"""Generate VARC test fonts using only the standard library.
 
-The component sets the private axis to a nonzero coordinate.  Loading its
-metrics must therefore parse an item variation store without an 'fvar'.
 Distributed under the FreeType project license, LICENSE.TXT.
 """
 
@@ -25,7 +23,9 @@ def read_tables(data):
     return tables
 
 
-def make_font(tables, vertical):
+def add_metrics(tables, vertical):
+    # The component sets a private axis to a nonzero coordinate.  Loading
+    # its metrics must parse an item variation store without an 'fvar'.
     tables = tables.copy()
     axis_count, = struct.unpack_from(">H", tables[b"gvar"], 4)
     glyph_count, = struct.unpack_from(">H", tables[b"maxp"], 4)
@@ -47,7 +47,40 @@ def make_font(tables, vertical):
         tables[b"vmtx"] = struct.pack(">Hh", 1000, 0) * glyph_count
     else:
         tables[b"HVAR"] = struct.pack(">HH4I", 1, 0, 20, 0, 0, 0) + store
+    return tables
 
+
+def make_limit_table():
+    # Replace VARC in the value-conditions fixture.  Glyph 1 is a triangle.
+    coverage = struct.pack(">6H", 1, 4, 2, 3, 4, 5)
+
+    # Condition 0 visits eight nodes: an AND and seven true axis ranges.
+    conditions = struct.pack(">IIHB", 1, 8, 3, 7)
+    conditions += b"".join((24 + 8 * i).to_bytes(3, "big") for i in range(7))
+    conditions += struct.pack(">HHhh", 1, 0, -16384, 16384) * 7
+
+    # Each parent uses two copies of its child.  Only the second copy
+    # reaches the limit.  The final triangle in glyph 5 has no condition.
+    triangle = struct.pack(">BH", 0, 1)
+    conditional = struct.pack(">HHB", 0x8080, 1, 0)  # HAVE_CONDITION
+    records = [
+        triangle * 8192,
+        struct.pack(">BH", 0, 2) * 2,
+        conditional * 4097,
+        struct.pack(">BH", 0, 4) * 2 + triangle,
+    ]
+    offsets = [1]  # CFF2 INDEX offsets are one-based.
+    for record in records:
+        offsets.append(offsets[-1] + len(record))
+    index = struct.pack(">IB5H", len(records), 2, *offsets) + b"".join(records)
+
+    cond_offset = 24 + len(coverage)
+    header = struct.pack(">6I", 0x10000, 24, 0, cond_offset, 0,
+                         cond_offset + len(conditions))
+    return header + coverage + conditions + index
+
+
+def make_font(tables):
     head = bytearray(tables[b"head"])
     struct.pack_into(">I", head, 8, 0)
     tables[b"head"] = bytes(head)
@@ -69,8 +102,11 @@ def make_font(tables, vertical):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        raise SystemExit("usage: make-hvvar-fonts.py input.ttf hvar.ttf vvar.ttf")
-    tables = read_tables(Path(sys.argv[1]).read_bytes())
-    for vertical, output in enumerate(sys.argv[2:]):
-        Path(output).write_bytes(make_font(tables, vertical))
+    static, variable, hvar, vvar, limits = map(Path, sys.argv[1:])
+    tables = read_tables(static.read_bytes())
+    hvar.write_bytes(make_font(add_metrics(tables, False)))
+    vvar.write_bytes(make_font(add_metrics(tables, True)))
+
+    tables = read_tables(variable.read_bytes())
+    tables[b"VARC"] = make_limit_table()
+    limits.write_bytes(make_font(tables))

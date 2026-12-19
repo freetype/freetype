@@ -246,6 +246,46 @@ Exit:
 }
 
 
+static int
+test_limits( FT_Library   library,
+             const char*  filename )
+{
+  static const struct
+  {
+    FT_UInt  glyph;
+    FT_UInt  triangles;
+  } cases[] =
+  {
+    { 3, 16384 - 2     },  /* two records reference composite children */
+    { 5, 65536 / 8 + 1 },  /* eight nodes per condition, then a plain leaf */
+    { 4, 4097          }   /* fresh counters on the same face */
+  };
+
+  FT_Face  face;
+  FT_UInt  i;
+  int      ret = 0;
+
+
+  if ( FT_New_Face( library, filename, 0, &face ) )
+    return 1;
+
+  for ( i = 0; i < sizeof ( cases ) / sizeof ( cases[0] ); i++ )
+  {
+    if ( FT_Load_Glyph( face, cases[i].glyph,
+                        FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING ) ||
+         face->glyph->outline.n_points != 3 * cases[i].triangles )
+    {
+      fprintf( stderr, "Unexpected VARC outline for glyph %u in %s\n",
+               cases[i].glyph, filename );
+      ret = 1;
+    }
+  }
+
+  FT_Done_Face( face );
+  return ret;
+}
+
+
 int
 main( int     argc,
       char**  argv )
@@ -281,7 +321,7 @@ main( int     argc,
     ret |= test_font( library, testdata_dir, &test_fonts[i] );
 
   /* Generated HVAR/VVAR fixtures retain the static gvar font's outline. */
-  for ( i = 1; i < (FT_UInt)argc; i++ )
+  for ( i = 1; i <= 2 && i < (FT_UInt)argc; i++ )
   {
     TestFont  font = { NULL, 1, 3, 50, 3, 0 };
 
@@ -289,6 +329,9 @@ main( int     argc,
     font.filename = argv[i];
     ret |= test_font( library, NULL, &font );
   }
+
+  if ( argc > 3 )
+    ret |= test_limits( library, argv[3] );
 
   ret |= test_reset_without_axes( library, testdata_dir );
   ret |= test_value_conditions( library, testdata_dir );

@@ -15,10 +15,10 @@ test('issue-1063',
 
 ###
 
-varc_hvvar_fonts = custom_target('varc-hvvar-fonts',
-  input: files('data/varc-static-gvar.ttf'),
-  output: ['varc-static-hvar.ttf', 'varc-static-vvar.ttf'],
-  command: [python_exe, files('varc/make-hvvar-fonts.py'), '@INPUT@', '@OUTPUT@'],
+varc_fonts = custom_target('varc-fonts',
+  input: files('data/varc-static-gvar.ttf', 'data/varc-value-conditions.ttf'),
+  output: ['varc-static-hvar.ttf', 'varc-static-vvar.ttf', 'varc-limits.ttf'],
+  command: [python_exe, files('varc/make-fonts.py'), '@INPUT@', '@OUTPUT@'],
 )
 
 test_varc = executable('varc',
@@ -29,8 +29,8 @@ test_varc = executable('varc',
 test('varc',
   test_varc,
   env: test_env,
-  depends: varc_hvvar_fonts,
-  args: [varc_hvvar_fonts[0], varc_hvvar_fonts[1]],
+  depends: varc_fonts,
+  args: [varc_fonts[0], varc_fonts[1], varc_fonts[2]],
   suite: 'regression')
 
 ###
