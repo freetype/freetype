@@ -410,46 +410,46 @@
 
   FT_CALLBACK_DEF( FT_UInt )
   ps_unicodes_char_index( PS_Unicodes  table,
-                          FT_UInt32    unicode )
+                          FT_UInt32    char_code )
   {
-    PS_UniMap  *result = NULL;
-    PS_UniMap  *min = table->maps;
-    PS_UniMap  *max = min + table->num_maps;
-    PS_UniMap  *mid = min + ( ( max - min ) >> 1 );
+    FT_UInt     result = 0;
+
+    FT_UInt     min = 0;
+    FT_UInt     max = table->num_maps;
+    FT_UInt     mid = min + ( max - min ) / 2;
+    PS_UniMap*  map;
+    FT_UInt32   base_glyph;
 
 
     /* Perform a binary search on the table. */
     while ( min < max )
     {
-      FT_UInt32  base_glyph;
+      map = table->maps + mid;
 
-
-      if ( mid->unicode == unicode )
+      if ( map->unicode == char_code )
       {
-        result = mid;
-        break;
+        result = map->glyph_index;
+        goto Exit;
       }
 
-      base_glyph = BASE_GLYPH( mid->unicode );
+      base_glyph = BASE_GLYPH( map->unicode );
 
-      if ( base_glyph == unicode )
-        result = mid; /* remember match but continue search for base glyph */
+      if ( base_glyph == char_code )
+        result = map->glyph_index;  /* preliminary variant */
 
-      if ( base_glyph < unicode )
+      if ( base_glyph < char_code )
         min = mid + 1;
       else
         max = mid;
 
       /* reasonable prediction in a continuous block */
-      mid += unicode - base_glyph;
+      mid += char_code - base_glyph;
       if ( mid >= max || mid < min )
-        mid = min + ( ( max - min ) >> 1 );
+        mid = min + ( max - min ) / 2;
     }
 
-    if ( result )
-      return result->glyph_index;
-    else
-      return 0;
+  Exit:
+    return result;
   }
 
 
@@ -457,56 +457,54 @@
   ps_unicodes_char_next( PS_Unicodes  table,
                          FT_UInt32   *unicode )
   {
-    FT_UInt    result    = 0;
-    FT_UInt32  char_code = *unicode + 1;
+    FT_UInt32   char_code = *unicode + 1;
+    FT_UInt     result    = 0;
+
+    FT_UInt     min = 0;
+    FT_UInt     max = table->num_maps;
+    FT_UInt     mid = min + ( max - min ) / 2;
+    PS_UniMap*  map;
+    FT_UInt32   base_glyph;
 
 
+    /* Perform a binary search on the table. */
+    while ( min < max )
     {
-      FT_UInt     min = 0;
-      FT_UInt     max = table->num_maps;
-      FT_UInt     mid = min + ( ( max - min ) >> 1 );
-      PS_UniMap*  map;
-      FT_UInt32   base_glyph;
+      map = table->maps + mid;
 
-
-      while ( min < max )
+      if ( map->unicode == char_code )
       {
-        map = table->maps + mid;
-
-        if ( map->unicode == char_code )
-        {
-          result = map->glyph_index;
-          goto Exit;
-        }
-
-        base_glyph = BASE_GLYPH( map->unicode );
-
-        if ( base_glyph == char_code )
-          result = map->glyph_index;
-
-        if ( base_glyph < char_code )
-          min = mid + 1;
-        else
-          max = mid;
-
-        /* reasonable prediction in a continuous block */
-        mid += char_code - base_glyph;
-        if ( mid >= max || mid < min )
-          mid = min + ( max - min ) / 2;
+        result = map->glyph_index;
+        goto Exit;
       }
 
-      if ( result )
-        goto Exit;               /* we have a variant glyph */
+      base_glyph = BASE_GLYPH( map->unicode );
 
-      /* we didn't find it; check whether we have a map just above it */
-      char_code = 0;
+      if ( base_glyph == char_code )
+        result = map->glyph_index;  /* preliminary variant */
 
-      if ( min < table->num_maps )
-      {
-        map       = table->maps + min;
-        result    = map->glyph_index;
-        char_code = BASE_GLYPH( map->unicode );
-      }
+      if ( base_glyph < char_code )
+        min = mid + 1;
+      else
+        max = mid;
+
+      /* reasonable prediction in a continuous block */
+      mid += char_code - base_glyph;
+      if ( mid >= max || mid < min )
+        mid = min + ( max - min ) / 2;
+    }
+
+    if ( result )
+      goto Exit;               /* we have a variant glyph */
+
+    /* we didn't find it; check whether we have a map just above it */
+    char_code = 0;
+
+    if ( min < table->num_maps )
+    {
+      map       = table->maps + min;
+      result    = map->glyph_index;
+      char_code = BASE_GLYPH( map->unicode );
     }
 
   Exit:
