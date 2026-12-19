@@ -249,10 +249,12 @@ FT_BEGIN_HEADER
 
   /**************************************************************************
    *
-   * Maximum recursion depth for VARC glyph loading.
-   * This prevents stack overflow and infinite loops from malformed fonts.
+   * Limit both recursion depth and total work per VARC glyph load.
+   * A component or condition can be visited along multiple paths.
    */
 #define TT_VARC_MAX_NESTING_LEVEL  16
+#define TT_VARC_MAX_COMPONENTS     16384
+#define TT_VARC_MAX_CONDITIONS     65536
 
 
   /**************************************************************************
@@ -271,6 +273,12 @@ FT_BEGIN_HEADER
    *   visited_glyphs ::
    *     Array of glyph IDs currently being processed.
    *     Used for cycle detection to prevent infinite loops.
+   *
+   *   num_components ::
+   *     Total component records visited across all recursion levels.
+   *
+   *   num_conditions ::
+   *     Total condition nodes evaluated across all recursion levels.
    *
    *   parent_matrix ::
    *     The transformation matrix accumulated from parent components.
@@ -302,6 +310,9 @@ FT_BEGIN_HEADER
   {
     FT_UInt    recursion_depth;
     FT_UInt    visited_glyphs[TT_VARC_MAX_NESTING_LEVEL];
+
+    FT_UInt32  num_components;
+    FT_UInt32  num_conditions;
 
     /* Parent transform to compose with child transforms. */
     FT_Matrix  parent_matrix;

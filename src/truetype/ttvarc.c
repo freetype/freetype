@@ -1901,8 +1901,13 @@
                           FT_UInt    num_coords,
                           FT_UInt    depth )
   {
-    FT_UInt  format;
+    TT_VarcContext  context = (TT_VarcContext)face->varc_context;
+    FT_UInt         format;
 
+
+    if ( context->num_conditions >= TT_VARC_MAX_CONDITIONS )
+      return FALSE;
+    context->num_conditions++;
 
     /* A zero condition offset represents True.  Top-level zero offsets */
     /* resolve to the start of the ConditionList.                       */
@@ -3223,8 +3228,8 @@
     gloader = slot->internal->loader;
     FT_GlyphLoader_Rewind( gloader );
 
-    /* parse components until we run out of data */
-    while ( p < limit )
+    /* Keep the outline accumulated so far if we reach the limit. */
+    while ( p < limit && context->num_components < TT_VARC_MAX_COMPONENTS )
     {
       TT_VarcComponentRec  component;
       FT_GlyphSlot         component_slot;
@@ -3243,7 +3248,8 @@
       FT_Bool    has_axis_override;
 
 
-      /* parse component */
+      /* Count even components skipped by their condition. */
+      context->num_components++;
       error = tt_varc_parse_component( face, varc,
                                        &p, limit,
                                        &component,
