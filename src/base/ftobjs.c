@@ -1441,8 +1441,9 @@
 
     cur = first + face->num_charmaps;  /* points after the last one */
 
-    for ( ; --cur >= first; )
+    do
     {
+      cur--;
       if ( cur[0]->encoding == FT_ENCODING_UNICODE )
       {
         /* XXX If some new encodings to represent UCS-4 are added, */
@@ -1459,14 +1460,15 @@
           return FT_Err_Ok;
         }
       }
-    }
+    } while ( cur > first );
 
     /* We do not have any UCS-4 charmap.                */
     /* Do the loop again and search for UCS-2 charmaps. */
     cur = first + face->num_charmaps;
 
-    for ( ; --cur >= first; )
+    do
     {
+      cur--;
       if ( cur[0]->encoding == FT_ENCODING_UNICODE )
       {
         FT_Long  format = FT_Get_CMap_Format( cur[0] );
@@ -1478,7 +1480,7 @@
           return FT_Err_Ok;
         }
       }
-    }
+    } while ( cur > first );
 
     return FT_THROW( Invalid_CharMap_Handle );
   }

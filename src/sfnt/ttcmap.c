@@ -3964,9 +3964,9 @@
       return NULL;
 
     cur = first + face->num_dmap_charmaps;
-    for ( ; --cur >= first; )
+    do
     {
-      FT_CMap  cmap = cur[0];
+      FT_CMap  cmap = (--cur)[0];
 
 
       if ( !cmap                                         ||
@@ -3982,19 +3982,19 @@
              cmap->charmap.encoding_id == TT_APPLE_ID_FULL_UNICODE   &&
              ( (TT_CMap_Class)cmap->clazz )->format == 13            ) )
         return cmap;
-    }
+    } while ( cur > first );
 
     cur = first + face->num_dmap_charmaps;
-    for ( ; --cur >= first; )
+    do
     {
-      FT_CMap  cmap = cur[0];
+      FT_CMap  cmap = (--cur)[0];
 
 
       if ( cmap                                          &&
            !tt_cmap_is_variation( cmap )                 &&
            cmap->charmap.encoding == FT_ENCODING_UNICODE )
         return cmap;
-    }
+    } while ( cur > first );
 
     return NULL;
   }
@@ -4014,9 +4014,11 @@
     if ( tt_cmap_is_variation( FT_CMAP( charmap ) ) )
     {
       cur = first + face->num_dmap_charmaps;
-      for ( ; --cur >= first; )
-        if ( cur[0] && tt_cmap_is_variation( cur[0] ) )
+      do
+      {
+        if ( (--cur)[0] && tt_cmap_is_variation( cur[0] ) )
           return cur[0];
+      } while ( cur > first );
 
       return NULL;
     }
@@ -4025,9 +4027,9 @@
       return tt_face_find_unicode_dmap( face );
 
     cur = first + face->num_dmap_charmaps;
-    for ( ; --cur >= first; )
+    do
     {
-      FT_CMap  cmap = cur[0];
+      FT_CMap  cmap = (--cur)[0];
 
 
       if ( cmap                                              &&
@@ -4035,19 +4037,19 @@
            cmap->charmap.platform_id == charmap->platform_id &&
            cmap->charmap.encoding_id == charmap->encoding_id )
         return cmap;
-    }
+    } while ( cur > first );
 
     cur = first + face->num_dmap_charmaps;
-    for ( ; --cur >= first; )
+    do
     {
-      FT_CMap  cmap = cur[0];
+      FT_CMap  cmap = (--cur)[0];
 
 
       if ( cmap                                        &&
            !tt_cmap_is_variation( cmap )               &&
            cmap->charmap.encoding == charmap->encoding )
         return cmap;
-    }
+    } while ( cur > first );
 
     return NULL;
   }
