@@ -280,6 +280,13 @@
       idx->off_size = offsize;
       size          = (FT_ULong)( count + 1 ) * offsize;
 
+      /* check for overflow on 32bit systems */
+      if ( count + 1 > FT_UINT_MAX / offsize )
+      {
+        error = FT_THROW( Invalid_Table );
+        goto Exit;
+      }
+
       idx->data_offset = idx->start + idx->hdr_size + size;
 
       if ( FT_STREAM_SKIP( size - offsize ) )
