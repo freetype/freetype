@@ -1314,9 +1314,19 @@
   /* The FT_DriverInterface structure is defined in ftdriver.h. */
 
 #ifdef TT_CONFIG_OPTION_EMBEDDED_BITMAPS
-#define CFF_SIZE_SELECT cff_size_select
+#define CFF_SIZE_SELECT  cff_size_select
 #else
-#define CFF_SIZE_SELECT 0
+#define CFF_SIZE_SELECT  0
+#endif
+
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
+#define CFF_SIZE_DONE  cff_size_done
+#define CFF_SLOT_INIT  cff_slot_init
+#define CFF_SLOT_DONE  cff_slot_done
+#else
+#define CFF_SIZE_DONE  NULL
+#define CFF_SLOT_INIT  NULL
+#define CFF_SLOT_DONE  NULL
 #endif
 
   FT_DEFINE_DRIVER(
@@ -1345,9 +1355,9 @@
     cff_face_init,              /* FT_Face_InitFunc  init_face */
     cff_face_done,              /* FT_Face_DoneFunc  done_face */
     cff_size_init,              /* FT_Size_InitFunc  init_size */
-    cff_size_done,              /* FT_Size_DoneFunc  done_size */
-    cff_slot_init,              /* FT_Slot_InitFunc  init_slot */
-    cff_slot_done,              /* FT_Slot_DoneFunc  done_slot */
+    CFF_SIZE_DONE,              /* FT_Size_DoneFunc  done_size */
+    CFF_SLOT_INIT,              /* FT_Slot_InitFunc  init_slot */
+    CFF_SLOT_DONE,              /* FT_Slot_DoneFunc  done_slot */
 
     cff_glyph_load,             /* FT_Slot_LoadFunc  load_glyph */
 

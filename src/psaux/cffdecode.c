@@ -2381,6 +2381,7 @@
 
       sub = cff->subfonts[fd_index];
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
       if ( builder->hints_funcs && size )
       {
         FT_Size       ftsize   = FT_SIZE( size );
@@ -2390,6 +2391,9 @@
         /* for CFFs without subfonts, this value has already been set */
         builder->hints_globals = (void *)internal->subfonts[fd_index];
       }
+#else
+      FT_UNUSED( size );
+#endif
     }
 
     decoder->num_locals  = sub->local_subrs_index.count;

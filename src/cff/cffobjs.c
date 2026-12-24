@@ -62,6 +62,8 @@
    */
 
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
+
   static PSH_Globals_Funcs
   cff_size_get_globals_funcs( CFF_Size  size )
   {
@@ -161,12 +163,16 @@
     priv->lenIV          = cpriv->lenIV;
   }
 
+#endif /* CFF_CONFIG_OPTION_OLD_ENGINE */
+
 
   FT_LOCAL_DEF( FT_Error )
   cff_size_init( FT_Size  cffsize )         /* CFF_Size */
   {
-    CFF_Size           size  = (CFF_Size)cffsize;
-    FT_Error           error = FT_Err_Ok;
+    CFF_Size  size  = (CFF_Size)cffsize;
+    FT_Error  error = FT_Err_Ok;
+
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     PSH_Globals_Funcs  funcs = cff_size_get_globals_funcs( size );
 
     FT_Memory     memory   = cffsize->face->memory;
@@ -174,10 +180,15 @@
     CFF_Face      face     = (CFF_Face)cffsize->face;
     CFF_Font      font     = (CFF_Font)face->extra.data;
 
-    PS_PrivateRec priv;
+    PS_PrivateRec  priv;
 
-    FT_UInt       i;
+    FT_UInt  i;
+#endif
 
+
+    size->strike_index = 0xFFFFFFFFUL;
+
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     if ( !funcs )
       goto Exit;
 
@@ -202,8 +213,6 @@
 
     cffsize->internal->module_data = internal;
 
-    size->strike_index = 0xFFFFFFFFUL;
-
   Exit:
     if ( error )
     {
@@ -216,6 +225,7 @@
 
       FT_FREE( internal );
     }
+#endif /* CFF_CONFIG_OPTION_OLD_ENGINE */
 
     return error;
   }
@@ -227,14 +237,18 @@
   cff_size_select( FT_Size   size,
                    FT_ULong  strike_index )
   {
-    CFF_Size           cffsize = (CFF_Size)size;
+    CFF_Size  cffsize = (CFF_Size)size;
+
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     PSH_Globals_Funcs  funcs;
+#endif
 
 
     cffsize->strike_index = strike_index;
 
     FT_Select_Metrics( size->face, strike_index );
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     funcs = cff_size_get_globals_funcs( cffsize );
 
     if ( funcs )
@@ -273,6 +287,7 @@
                           x_scale, y_scale, 0, 0 );
       }
     }
+#endif /* CFF_CONFIG_OPTION_OLD_ENGINE */
 
     return FT_Err_Ok;
   }
@@ -286,8 +301,14 @@
   {
     FT_Error  error;
 
-    CFF_Size           cffsize = (CFF_Size)size;
+#if defined( TT_CONFIG_OPTION_EMBEDDED_BITMAPS ) || \
+    defined( CFF_CONFIG_OPTION_OLD_ENGINE )
+    CFF_Size  cffsize = (CFF_Size)size;
+#endif
+
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     PSH_Globals_Funcs  funcs;
+#endif
 
 
 #ifdef TT_CONFIG_OPTION_EMBEDDED_BITMAPS
@@ -311,6 +332,7 @@
     if ( error )
       goto Exit;
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     funcs = cff_size_get_globals_funcs( cffsize );
 
     if ( funcs )
@@ -349,6 +371,7 @@
                           x_scale, y_scale, 0, 0 );
       }
     }
+#endif /* CFF_CONFIG_OPTION_OLD_ENGINE */
 
   Exit:
     return error;
@@ -360,6 +383,8 @@
    *                           SLOT  FUNCTIONS
    *
    */
+
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
 
   FT_LOCAL_DEF( void )
   cff_slot_done( FT_GlyphSlot  slot )
@@ -395,6 +420,8 @@
 
     return FT_Err_Ok;
   }
+
+#endif /* CFF_CONFIG_OPTION_OLD_ENGINE */
 
 
   /**************************************************************************
@@ -478,7 +505,9 @@
     FT_Error            error;
     SFNT_Service        sfnt;
     FT_Service_PsCMaps  psnames;
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     PSHinter_Service    pshinter;
+#endif
     PSAux_Service       psaux;
     FT_Service_CFFLoad  cffload;
     FT_Bool             pure_cff    = 1;
@@ -498,8 +527,10 @@
 
     FT_FACE_FIND_GLOBAL_SERVICE( face, psnames, POSTSCRIPT_CMAPS );
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
     pshinter = (PSHinter_Service)FT_Get_Module_Interface( library,
                                                           "pshinter" );
+#endif
 
     psaux = (PSAux_Service)FT_Get_Module_Interface( library,
                                                     "psaux" );
@@ -614,7 +645,9 @@
         return FT_Err_Ok;
       }
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
       cff->pshinter = pshinter;
+#endif
       cff->psnames  = psnames;
       cff->cffload  = cffload;
 

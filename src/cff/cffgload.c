@@ -216,7 +216,10 @@
     /* scaling factor for unhinted outlines; 0 for whole font units */
     FT_Long      unhinted_mul = 0;
 
-    CFF_Font  cff = (CFF_Font)face->extra.data;
+    CFF_Font   cff    = (CFF_Font)face->extra.data;
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
+    PS_Driver  driver = (PS_Driver)FT_FACE_DRIVER( face );
+#endif
 
     PSAux_Service            psaux         = (PSAux_Service)face->psaux;
     const CFF_Decoder_Funcs  decoder_funcs = psaux->cff_decoder_funcs;
@@ -539,10 +542,6 @@
     }
 
     {
-#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
-      PS_Driver  driver = (PS_Driver)FT_FACE_DRIVER( face );
-#endif
-
       FT_Byte*  charstring;
       FT_ULong  charstring_len;
 
@@ -814,7 +813,12 @@
                                  32 ) >> 6;
             }
           }
-          else if ( !hinting || !decoder.builder.hints_funcs )
+          else if ( !hinting
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
+                    || ( driver->hinting_engine == FT_HINTING_FREETYPE &&
+                         !decoder.builder.hints_funcs                  )
+#endif
+                  )
             for ( n = cur->n_points; n > 0; n--, vec++ )
             {
               vec->x = FT_MulFix( vec->x, x_scale );

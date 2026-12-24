@@ -1831,6 +1831,7 @@
       builder->hints_globals = NULL;
       builder->hints_funcs   = NULL;
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
       if ( hinting && size )
       {
         FT_Size       ftsize   = FT_SIZE( size );
@@ -1842,6 +1843,10 @@
           builder->hints_funcs   = glyph->root.internal->glyph_hints;
         }
       }
+#else
+      FT_UNUSED( hinting );
+      FT_UNUSED( size );
+#endif
     }
 
     builder->pos_x = 0;

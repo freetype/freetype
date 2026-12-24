@@ -26,8 +26,10 @@ FT_BEGIN_HEADER
   FT_LOCAL( FT_Error )
   cff_size_init( FT_Size  size );           /* CFF_Size */
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
   FT_LOCAL( void )
   cff_size_done( FT_Size  size );           /* CFF_Size */
+#endif
 
   FT_LOCAL( FT_Error )
   cff_size_request( FT_Size          size,
@@ -41,11 +43,13 @@ FT_BEGIN_HEADER
 
 #endif
 
+#ifdef CFF_CONFIG_OPTION_OLD_ENGINE
   FT_LOCAL( void )
   cff_slot_done( FT_GlyphSlot  slot );
 
   FT_LOCAL( FT_Error )
   cff_slot_init( FT_GlyphSlot  slot );
+#endif
 
 
   /**************************************************************************
