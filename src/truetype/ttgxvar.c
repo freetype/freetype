@@ -3099,6 +3099,8 @@
       }
 
       ft_var_load_mvar( ttface );
+
+      need_init = FALSE;
     }
 
     /* fill the output array if requested */
@@ -3153,6 +3155,10 @@
     }
 
   Exit:
+    /* don't leave a partially initialized blend behind */
+    if ( error && need_init )
+      tt_done_blend( face );
+
     return error;
   }
 
