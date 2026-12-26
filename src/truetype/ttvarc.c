@@ -2890,6 +2890,14 @@
       varc->multi_var_store_loaded = FALSE;
 #endif
 
+      if ( varc->slot )
+      {
+        /* `FT_Done_GlyphSlot` searches the slot in the face's list */
+        varc->slot->next = ftface->glyph;
+        ftface->glyph    = varc->slot;
+        FT_Done_GlyphSlot( varc->slot );
+      }
+
       FT_FRAME_RELEASE( varc->table );
       FT_FREE( varc );
       face->varc = NULL;
@@ -3023,7 +3031,7 @@
    *
    * @Input:
    *   face ::
-   *     The font face.  Its current glyph slot is used for loading.
+   *     The font face.
    *
    *   context ::
    *     The recursion context.
@@ -3051,7 +3059,7 @@
   {
     FT_Error  error;
 
-    FT_GlyphSlot  slot = face->root.glyph;
+    FT_GlyphSlot  slot = ( (TT_Varc)face->varc )->slot;
     FT_Size       size = face->root.size;
     FT_Outline*   src  = &slot->outline;
     FT_Outline*   cur  = &gloader->current.outline;
@@ -3383,17 +3391,19 @@
 
     if ( context_owner )
     {
-      FT_GlyphSlot  temp_glyph;
-
-
       FT_GlyphLoader_Rewind( gloader );
 
-      /* Allocate a reusable temp glyph slot for component loading. */
-      /* `FT_New_GlyphSlot` prepends to `face->glyph` list, so      */
-      /* `tt_varc_add_outline` will load into this slot.            */
-      error = FT_New_GlyphSlot( (FT_Face)face, &temp_glyph );
-      if ( error )
-        goto Cleanup;
+      /* All components get loaded into the same slot. */
+      if ( !varc->slot )
+      {
+        error = FT_New_GlyphSlot( ftface, &varc->slot );
+        if ( error )
+          goto Cleanup;
+
+        /* hide the slot from the client */
+        ftface->glyph    = varc->slot->next;
+        varc->slot->next = NULL;
+      }
     }
 
     /* Keep the outline accumulated so far if we reach the limit. */
@@ -3738,12 +3748,6 @@
     /* clean up context if we own it */
     if ( context_owner )
     {
-      /* Free the temp glyph slot.  `face->root.glyph` points to the  */
-      /* temp slot we allocated above; `FT_Done_GlyphSlot` removes it */
-      /* and restores the previous head.                              */
-      if ( face->root.glyph != glyph_slot )
-        FT_Done_GlyphSlot( face->root.glyph );
-
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
       /* Restore font's original coordinates in case we bailed out */
       /* mid-component with overridden axis values still active.   */

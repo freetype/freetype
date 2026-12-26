@@ -244,6 +244,10 @@ FT_BEGIN_HEADER
     void*      table;
     FT_ULong   table_size;
 
+    /* Glyph slot for loading components, created on demand. */
+    /* It isn't in the face's list of glyph slots.           */
+    FT_GlyphSlot  slot;
+
   } TT_VarcRec, *TT_Varc;
 
 
