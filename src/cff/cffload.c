@@ -1543,8 +1543,13 @@
 
     /* prepare buffer for the blend vector */
     len = varData->regionIdxCount + 1;    /* add 1 for default component */
-    if ( FT_QRENEW_ARRAY( blend->BV, blend->lenBV, len ) )
-      goto Exit;
+    if ( len > blend->maxBV )
+    {
+      if ( FT_QRENEW_ARRAY( blend->BV, blend->maxBV, len ) )
+        goto Exit;
+
+      blend->maxBV = len;
+    }
 
     blend->lenBV = len;
 
@@ -1634,7 +1639,8 @@
     if ( lenNDV != 0 )
     {
       /* user has set a normalized vector */
-      if ( FT_QRENEW_ARRAY( blend->lastNDV, blend->lenNDV, lenNDV ) )
+      if ( blend->lenNDV != lenNDV                                     &&
+           FT_QRENEW_ARRAY( blend->lastNDV, blend->lenNDV, lenNDV ) )
         goto Exit;
 
       FT_MEM_COPY( blend->lastNDV,

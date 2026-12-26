@@ -180,6 +180,7 @@ FT_BEGIN_HEADER
     FT_UInt    lenNDV;         /* normDV length (aka numAxes)     */
     FT_Fixed*  lastNDV;        /* last NDV used                   */
     FT_UInt    lenBV;          /* BlendV length (aka numMasters)  */
+    FT_UInt    maxBV;          /* allocated length of BlendV      */
     FT_Int32*  BV;             /* current blendV (per DICT/glyph) */
 
   } CFF_BlendRec, *CFF_Blend;
