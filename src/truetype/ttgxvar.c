@@ -3646,8 +3646,6 @@
       case mcvt_load:
         /* The cvt table has been loaded already; every time we change the */
         /* blend we may need to reload and remodify the cvt table.         */
-        FT_FREE( face->cvt );
-
         error = tt_face_load_cvt( face, face->root.stream );
         break;
 

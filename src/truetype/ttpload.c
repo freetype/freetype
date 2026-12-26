@@ -335,8 +335,8 @@
     {
       FT_TRACE2(( "is missing\n" ));
 
+      FT_FREE( face->cvt );
       face->cvt_size = 0;
-      face->cvt      = NULL;
       error          = FT_Err_Ok;
 
       goto Exit;
@@ -344,7 +344,9 @@
 
     face->cvt_size = table_len / 2;
 
-    if ( FT_QNEW_ARRAY( face->cvt, face->cvt_size ) )
+    /* If the table gets reloaded, reuse the array:  `face->cvt` must never */
+    /* be missing while `face->cvt_size` is set.                            */
+    if ( !face->cvt && FT_QNEW_ARRAY( face->cvt, face->cvt_size ) )
       goto Exit;
 
     if ( FT_FRAME_ENTER( face->cvt_size * 2L ) )
