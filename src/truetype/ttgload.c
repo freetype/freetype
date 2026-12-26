@@ -2588,63 +2588,34 @@
                                        load_flags );
       if ( !error )
       {
-        FT_Short   left_bearing   = 0;
-        FT_Short   top_bearing    = 0;
-        FT_UShort  advance_width  = 0;
-        FT_UShort  advance_height = 0;
+        /* The outline comes from the `VARC' table; for the metrics */
+        /* we need the glyph header only.  It can be missing.       */
+        (void)tt_loader_init( &loader, size, glyph, load_flags, TRUE );
+        if ( load_truetype_glyph( &loader, glyph_index, 0, TRUE ) )
+          (void)tt_get_metrics( &loader, glyph_index );
 
-
-        /* Get advance width and height. */
-        TT_Get_HMetrics( face, glyph_index,
-                         &left_bearing,
-                         &advance_width );
-        TT_Get_VMetrics( face, glyph_index,
-                         0,
-                         &top_bearing,
-                         &advance_height );
-
-        glyph->linearHoriAdvance = advance_width;
-        glyph->linearVertAdvance = advance_height;
-
-#ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
-        {
-          FT_Int  advance = (FT_Int)advance_width;
-
-
-          tt_hadvance_adjust( (FT_Face)face, glyph_index, &advance );
-          advance_width = (FT_UShort)advance;
-        }
+#ifdef FT_CONFIG_OPTION_INCREMENTAL
+        tt_get_metrics_incremental( &loader, glyph_index );
 #endif
 
+        loader.linear = loader.advance;
+        tt_loader_set_pp( &loader );
+        if ( !( load_flags & FT_LOAD_NO_SCALE ) )
         {
-          FT_BBox  bbox;
+          FT_Fixed  x_scale = size->metrics->x_scale;
+          FT_Fixed  y_scale = size->metrics->y_scale;
 
 
-          FT_Outline_Get_CBox( &glyph->outline, &bbox );
-
-          glyph->metrics.horiBearingX = bbox.xMin;
-          glyph->metrics.horiBearingY = bbox.yMax;
-          glyph->metrics.width        = SUB_LONG( bbox.xMax, bbox.xMin );
-          glyph->metrics.height       = SUB_LONG( bbox.yMax, bbox.yMin );
+          loader.pp1.x = FT_MulFix( loader.pp1.x, x_scale );
+          loader.pp2.x = FT_MulFix( loader.pp2.x, x_scale );
+          loader.pp3.y = FT_MulFix( loader.pp3.y, y_scale );
+          loader.pp4.y = FT_MulFix( loader.pp4.y, y_scale );
         }
 
-        if ( load_flags & FT_LOAD_NO_SCALE )
-        {
-          /* Under NO_SCALE the advance is in font units (no 26.6 shift), */
-          /* like the normal glyf path (pp2.x - pp1.x).                   */
-          glyph->metrics.horiAdvance = advance_width;
-          glyph->metrics.vertAdvance = advance_height;
-        }
-        else
-        {
-          glyph->metrics.horiAdvance = FT_MulFix( advance_width,
-                                                  size->metrics->x_scale );
-          glyph->metrics.vertAdvance = FT_MulFix( advance_height,
-                                                  size->metrics->y_scale );
-        }
+        error = compute_glyph_metrics( &loader, glyph_index );
 
         FT_TRACE3(( "Successfully loaded VARC glyph\n" ));
-        goto Exit;
+        goto Done;
       }
 
       FT_TRACE3(( "Failed to load VARC glyph, falling back to glyf\n" ));
