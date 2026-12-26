@@ -448,11 +448,16 @@
       CF2_Fixed  sum = cf2_stack_getReal( opStack, i + base );
 
 
-      for ( j = 1; j < blend->lenBV; j++ )
-        sum = ADD_INT32( sum,
-                         FT_MulFix( *weight++,
-                                    cf2_stack_getReal( opStack,
-                                                       delta++ ) ) );
+      for ( j = 1; j < blend->lenBV; j++, weight++, delta++ )
+      {
+        /* In a font with many axes, most regions have a weight of */
+        /* zero at a given location, and their deltas add nothing. */
+        if ( *weight )
+          sum = ADD_INT32( sum,
+                           FT_MulFix( *weight,
+                                      cf2_stack_getReal( opStack,
+                                                         delta ) ) );
+      }
 
       FT_TRACE6(( "%f ", (double)sum / 65536 ));
 
