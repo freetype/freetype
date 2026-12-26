@@ -1416,6 +1416,7 @@
 
     FT_Vector  intersection    = { 0, 0 };
     FT_Bool    useIntersection = FALSE;
+    FT_Bool    hasGap;
 
 
     FT_ASSERT( glyphpath->prevElemOp == CF2_PathOpLineTo ||
@@ -1434,8 +1435,10 @@
 
     /* optimization: if previous and next elements are offset by the same */
     /* amount, then there will be no gap, and no need to compute an       */
-    /* intersection.                                                      */
-    if ( prevP1->x != nextP0->x || prevP1->y != nextP0->y )
+    /* intersection or to insert a connecting line.                       */
+    hasGap = FT_BOOL( prevP1->x != nextP0->x || prevP1->y != nextP0->y );
+
+    if ( hasGap )
     {
       /* previous element does not join next element:             */
       /* adjust end point of previous element to the intersection */
@@ -1516,7 +1519,7 @@
       break;
     }
 
-    if ( !useIntersection || close )
+    if ( ( hasGap && !useIntersection ) || close )
     {
       /* insert connecting line between end of previous element and start */
       /* of current one                                                   */
