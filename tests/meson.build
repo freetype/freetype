@@ -157,4 +157,30 @@ test('psblues-overflow',
   test_psblues_overflow,
   suite: 'regression')
 
+###
+
+extended_metrics_fonts = custom_target('extended-metrics-fonts',
+  output: [
+    'extended-metrics-cff2-both.otf',
+    'extended-metrics-cff2-upper.otf',
+    'extended-metrics-cff2-lower.otf',
+    'extended-metrics-glyf-both.ttf',
+    'extended-metrics-glyf-lower.ttf',
+  ],
+  command: [python_exe, files('extended-metrics/make-fonts.py'), '@OUTPUT@'],
+)
+
+test_extended_metrics = executable('extended-metrics',
+  files('extended-metrics/main.c'),
+  dependencies: freetype_dep,
+)
+
+test('extended-metrics',
+  test_extended_metrics,
+  depends: extended_metrics_fonts,
+  args: [extended_metrics_fonts[0], extended_metrics_fonts[1],
+         extended_metrics_fonts[2], extended_metrics_fonts[3],
+         extended_metrics_fonts[4]],
+  suite: 'regression')
+
 # EOF

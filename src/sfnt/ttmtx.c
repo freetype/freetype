@@ -112,7 +112,8 @@
    *   tt_face_load_hhea
    *
    * @Description:
-   *   Load the `hhea' or 'vhea' table into a face object.
+   *   Load the `HHEA' or `VHEA' table into a face object.  If the table is
+   *   missing, load `hhea' or `vhea' instead.
    *
    * @Input:
    *   face ::
@@ -122,7 +123,7 @@
    *     The input stream.
    *
    *   vertical ::
-   *     A boolean flag.  If set, load `vhea'.
+   *     A boolean flag.  If set, load `VHEA' or `vhea'.
    *
    * @Return:
    *   FreeType error code.  0 means success.
@@ -188,26 +189,15 @@
     *metrics_count = 0;
     *is_extended   = FALSE;
 
-    if ( face->is_extended_glyf )
-    {
-      error = face->goto_table( face, upper_tag, stream, 0 );
-      if ( error )
-        goto Fail;
-
+    /* The uppercase tables take precedence, whatever the outline format. */
+    error = face->goto_table( face, upper_tag, stream, 0 );
+    if ( !error )
       *is_extended = TRUE;
-    }
-    else
-    {
+    else if ( FT_ERR_EQ( error, Table_Missing ) )
       error = face->goto_table( face, lower_tag, stream, 0 );
-      if ( FT_ERR_EQ( error, Table_Missing ) )
-      {
-        error = face->goto_table( face, upper_tag, stream, 0 );
-        if ( !error )
-          *is_extended = TRUE;
-      }
-      if ( error )
-        goto Fail;
-    }
+
+    if ( error )
+      goto Fail;
 
     if ( FT_STREAM_READ_FIELDS( metrics_header_fields, header ) )
       goto Fail;
