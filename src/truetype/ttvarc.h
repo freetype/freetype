@@ -305,6 +305,9 @@ FT_BEGIN_HEADER
    *
    *   num_corrent_coords ::
    *     The number of coordinates in `current_coords`.
+   *
+   *   coords_changed ::
+   *     Set if the face's coordinates may differ from `font_coords`.
    */
   typedef struct  TT_VarcContextRec_
   {
@@ -329,6 +332,7 @@ FT_BEGIN_HEADER
      * Not owned - do not free. */
     FT_Fixed*  current_coords;
     FT_UInt    num_current_coords;
+    FT_Bool    coords_changed;
 
     /* Reusable buffers to avoid per-component allocations. */
     FT_Fixed*  axis_values_buffer;

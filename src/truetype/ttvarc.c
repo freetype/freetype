@@ -3058,6 +3058,16 @@
 
 
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
+    /* The face has the font's coordinates until the first component with */
+    /* other ones.  They get restored after the last component.           */
+    if ( context->current_coords != context->font_coords )
+      context->coords_changed = TRUE;
+
+    if ( context->coords_changed )
+      tt_varc_set_normalized_coords( face,
+                                     context->current_coords,
+                                     context->num_current_coords );
+
     /* 'HVAR' and 'VVAR' are loaded as soon as the metrics of a glyph are  */
     /* needed.  Those of a component aren't.  However, the deltas of its   */
     /* phantom points, and thus the position of its outline, depend on the */
@@ -3591,9 +3601,6 @@
             FT_FREE( axis_indices );
         }
 
-        /* Apply the new normalized coordinates.  Use lightweight path  */
-        /* that only swaps coords and invalidates the gvar tuple cache. */
-        tt_varc_set_normalized_coords( face, new_coords, num_coords );
         has_axis_override = TRUE;
       }
 
@@ -3680,8 +3687,6 @@
       /* restore parent coordinates */
       if ( has_axis_override )
       {
-        tt_varc_set_normalized_coords( face, parent_coords, num_coords );
-
         context->current_coords     = parent_coords;
         context->num_current_coords = num_coords;
 
