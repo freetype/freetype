@@ -1456,18 +1456,19 @@
     base  = count - numOperands;     /* index of first blend arg */
     delta = base + numBlends;        /* index of first delta arg */
 
-    for ( i = 0; i < numBlends; i++ )
+    for ( i = 0; i < numBlends; i++, delta += blend->lenBV - 1 )
     {
-      const FT_Int32*  weight = &blend->BV[1];
-      FT_Fixed         sum;
+      const CFF_BlendWeight*  w = blend->BV;
+      FT_Fixed                sum;
 
 
       /* convert inputs to 16.16 fixed point */
       sum = cff_parse_fixed( parser, &parser->stack[i + base] );
 
-      for ( j = 1; j < blend->lenBV; j++ )
-        sum += FT_MulFix( cff_parse_fixed( parser, &parser->stack[delta++] ),
-                          *weight++ );
+      for ( j = 0; j < blend->numBV; j++, w++ )
+        sum += FT_MulFix( cff_parse_fixed( parser,
+                                           &parser->stack[delta + w->region] ),
+                          w->weight );
 
       /* point parser stack to new value on blend_stack */
       parser->stack[i + base] = subFont->blend_top;
@@ -1552,6 +1553,7 @@
     }
 
     blend->lenBV = len;
+    blend->numBV = 0;
 
     /* outer loop steps through master designs to be blended */
     for ( master = 0; master < len; master++ )
@@ -1565,9 +1567,8 @@
       /* default factor is always one */
       if ( master == 0 )
       {
-        blend->BV[master] = FT_FIXED_ONE;
         FT_TRACE4(( "   build blend vector len %u\n", len ));
-        FT_TRACE4(( "   [ %f ", blend->BV[master] / 65536.0 ));
+        FT_TRACE4(( "   [ %f ", 1.0 ));
         continue;
       }
 
@@ -1586,10 +1587,7 @@
       /* Note: `lenNDV' could be zero.                              */
       /*       In that case, build default blend vector (1,0,0...). */
       if ( !lenNDV )
-      {
-        blend->BV[master] = 0;
         continue;
-      }
 
       /* In the normal case, initialize each component to 1 */
       /* before inner loop.                                 */
@@ -1625,10 +1623,15 @@
                               axis->endCoord - axis->peakCoord );
       }
 
-      blend->BV[master] = (FT_Int32)factor;
+      if ( factor )
+      {
+        blend->BV[blend->numBV].region = master - 1;
+        blend->BV[blend->numBV].weight = (FT_Int32)factor;
+        blend->numBV++;
+      }
 
       FT_TRACE4(( ", %f ",
-                  blend->BV[master] / 65536.0 ));
+                  (double)factor / 65536 ));
     }
 
     FT_TRACE4(( "]\n" ));

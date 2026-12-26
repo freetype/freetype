@@ -160,6 +160,15 @@ FT_BEGIN_HEADER
   typedef struct CFF_FontRec_*  CFF_Font;
 
 
+  /* contribution of one region to a blend */
+  typedef struct  CFF_BlendWeight_
+  {
+    FT_UInt   region;               /* index into the deltas of a value */
+    FT_Int32  weight;
+
+  } CFF_BlendWeight;
+
+
   /* This object manages one cached blend vector.                  */
   /*                                                               */
   /* There is a BlendRec for Private DICT parsing in each subfont  */
@@ -169,6 +178,10 @@ FT_BEGIN_HEADER
   /*                                                               */
   /* `usedBV' is reset at the start of each parse or charstring.   */
   /* vsindex cannot be changed after a BV is used.                 */
+  /*                                                               */
+  /* In a font with many axes, most regions have a weight of zero  */
+  /* at a given location.  BV holds the other ones only, without   */
+  /* the default master, which always has a weight of one.         */
   /*                                                               */
   /* Note: NDV is long (32/64 bit), while BV is 16.16 (FT_Int32).  */
   typedef struct  CFF_BlendRec_
@@ -180,8 +193,10 @@ FT_BEGIN_HEADER
     FT_UInt    lenNDV;         /* normDV length (aka numAxes)     */
     FT_Fixed*  lastNDV;        /* last NDV used                   */
     FT_UInt    lenBV;          /* BlendV length (aka numMasters)  */
-    FT_UInt    maxBV;          /* allocated length of BlendV      */
-    FT_Int32*  BV;             /* current blendV (per DICT/glyph) */
+    FT_UInt    maxBV;          /* number of allocated weights     */
+    FT_UInt    numBV;          /* number of non-zero weights      */
+
+    CFF_BlendWeight*  BV;      /* current blendV (per DICT/glyph) */
 
   } CFF_BlendRec, *CFF_Blend;
 

@@ -424,7 +424,8 @@
     CF2_UInt  base;
     CF2_UInt  i, j;
     CF2_UInt  numOperands;
-    CF2_UInt  count = cf2_stack_count( opStack );
+    CF2_UInt  numWeights = blend->numBV;
+    CF2_UInt  count      = cf2_stack_count( opStack );
 
 
     if ( blend->lenBV == 0                ||
@@ -440,24 +441,19 @@
 
     FT_TRACE6(( " (" ));
 
-    for ( i = 0; i < numBlends; i++ )
+    for ( i = 0; i < numBlends; i++, delta += blend->lenBV - 1 )
     {
-      const CF2_Fixed*  weight = &blend->BV[1];
+      const CFF_BlendWeight*  w = blend->BV;
 
       /* start with first term */
       CF2_Fixed  sum = cf2_stack_getReal( opStack, i + base );
 
 
-      for ( j = 1; j < blend->lenBV; j++, weight++, delta++ )
-      {
-        /* In a font with many axes, most regions have a weight of */
-        /* zero at a given location, and their deltas add nothing. */
-        if ( *weight )
-          sum = ADD_INT32( sum,
-                           FT_MulFix( *weight,
-                                      cf2_stack_getReal( opStack,
-                                                         delta ) ) );
-      }
+      for ( j = 0; j < numWeights; j++, w++ )
+        sum = ADD_INT32( sum,
+                         FT_MulFix( w->weight,
+                                    cf2_stack_getReal( opStack,
+                                                       delta + w->region ) ) );
 
       FT_TRACE6(( "%f ", (double)sum / 65536 ));
 
