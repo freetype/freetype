@@ -873,6 +873,16 @@
   }
 
 
+#ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
+
+  /* The number of points (including the four phantom points) up to  */
+  /* which `TT_Process_Simple_Glyph` keeps the unrounded coordinates */
+  /* of a glyph variation on the stack.                              */
+#define TT_UNROUNDED_STACK_COUNT  64
+
+#endif
+
+
   /**************************************************************************
    *
    * @Function:
@@ -892,8 +902,10 @@
     FT_Int          n_points = outline->n_points;
 
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
-    FT_Memory   memory    = loader->face->root.memory;
-    FT_Vector*  unrounded = NULL;
+    FT_Memory   memory = loader->face->root.memory;
+    /* glyphs with few points don't need a heap allocation */
+    FT_Vector   unrounded_buf[TT_UNROUNDED_STACK_COUNT];
+    FT_Vector*  unrounded = unrounded_buf;
 #endif
 
 
@@ -909,7 +921,8 @@
 
     if ( !IS_DEFAULT_INSTANCE( FT_FACE( loader->face ) ) )
     {
-      if ( FT_QNEW_ARRAY( unrounded, n_points ) )
+      if ( n_points > TT_UNROUNDED_STACK_COUNT   &&
+           FT_QNEW_ARRAY( unrounded, n_points ) )
         goto Exit;
 
       /* Deltas apply to the unscaled data. */
@@ -1017,7 +1030,8 @@
 
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
   Exit:
-    FT_FREE( unrounded );
+    if ( unrounded != unrounded_buf )
+      FT_FREE( unrounded );
 #endif
 
     return error;
