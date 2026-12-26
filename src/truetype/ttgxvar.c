@@ -1427,12 +1427,19 @@
 
       if ( fresh )
       {
-        for ( a = 0; a < itemStore->axisCount; a++ )
-          if ( itemStore->cachedCoords[a] != ncoords[a] )
+        /* An axis for which all regions have a peak of zero doesn't */
+        /* influence the scalars, so there is no need to check it.   */
+        for ( a = 0; a < itemStore->usedAxisCount; a++ )
+        {
+          FT_UInt  axis = itemStore->usedAxes[a];
+
+
+          if ( itemStore->cachedCoords[axis] != ncoords[axis] )
           {
             fresh = FALSE;
             break;
           }
+        }
       }
 
       if ( !fresh )
@@ -1448,12 +1455,30 @@
           if ( !FT_QNEW_ARRAY( itemStore->regionScalars,
                                itemStore->regionCount ) &&
                !FT_QNEW_ARRAY( itemStore->cachedCoords,
+                               itemStore->axisCount )   &&
+               !FT_QNEW_ARRAY( itemStore->usedAxes,
                                itemStore->axisCount )   )
+          {
+            FT_UInt  r;
+
+
             regionScalars = itemStore->regionScalars;
+
+            itemStore->usedAxisCount = 0;
+            for ( a = 0; a < itemStore->axisCount; a++ )
+              for ( r = 0; r < itemStore->regionCount; r++ )
+                if ( itemStore->varRegionList[r].axisList[a].peakCoord )
+                {
+                  itemStore->usedAxes[itemStore->usedAxisCount++] =
+                    (FT_UShort)a;
+                  break;
+                }
+          }
           else
           {
             FT_FREE( itemStore->regionScalars );
             FT_FREE( itemStore->cachedCoords );
+            FT_FREE( itemStore->usedAxes );
           }
         }
 
@@ -5433,6 +5458,7 @@
 
     FT_FREE( itemStore->regionScalars );
     FT_FREE( itemStore->cachedCoords );
+    FT_FREE( itemStore->usedAxes );
   }
 
 

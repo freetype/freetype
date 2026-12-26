@@ -74,9 +74,13 @@ FT_BEGIN_HEADER
     /* Cache of per-region scalars for the current normalized coordinates. */
     /* `regionScalars` holds `regionCount` values, `cachedCoords` the      */
     /* `axisCount` coordinates they were computed for; both are NULL until */
-    /* first use and recomputed whenever the coordinates change.           */
-    FT_Fixed*  regionScalars;
-    FT_Fixed*  cachedCoords;
+    /* first use and recomputed whenever the coordinates change.  Only the */
+    /* `usedAxisCount` axes in `usedAxes` matter for that: all regions     */
+    /* have a peak of zero for the other axes.                             */
+    FT_Fixed*   regionScalars;
+    FT_Fixed*   cachedCoords;
+    FT_UShort*  usedAxes;
+    FT_UInt     usedAxisCount;
 
   } GX_ItemVarStoreRec, *GX_ItemVarStore;
 
