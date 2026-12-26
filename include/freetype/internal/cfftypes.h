@@ -283,13 +283,13 @@ FT_BEGIN_HEADER
   typedef struct  CFF_FDSelectRec_
   {
     FT_Byte   format;
-    FT_UInt   range_count;
+    FT_UInt   range_count;    /* format 4 only */
 
     /* that's the table, taken from the file `as is' */
     FT_Byte*  data;
     FT_UInt   data_size;
 
-    /* small cache for format 3 only */
+    /* small cache for formats 3 and 4 only */
     FT_UInt   cache_first;
     FT_UInt   cache_count;
     FT_Byte   cache_fd;

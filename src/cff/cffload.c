@@ -755,6 +755,24 @@
         goto Exit;
       break;
 
+    case 4:     /* format 4, like format 3 but with larger fields */
+      if ( FT_READ_ULONG( num_ranges ) )
+        goto Exit;
+
+      /* Glyph indices have at most 24 bits; */
+      /* this also avoids an overflow below. */
+      if ( !num_ranges || num_ranges > 0x1000000UL )
+      {
+        FT_TRACE0(( "CFF_Load_FD_Select: invalid number of ranges\n" ));
+        error = FT_THROW( Invalid_File_Format );
+        goto Exit;
+      }
+
+      /* each range takes six bytes; a four-byte sentinel follows */
+      fdselect->range_count = num_ranges;
+      fdselect->data_size   = num_ranges * 6 + 4;
+      goto Load_Data;
+
     default:    /* hmm... that's wrong */
       error = FT_THROW( Invalid_File_Format );
     }
@@ -820,6 +838,57 @@
           first = limit;
 
         } while ( p < p_limit );
+      }
+      break;
+
+    case 4:
+      /* first, compare to the cache */
+      if ( glyph_index - fdselect->cache_first < fdselect->cache_count )
+      {
+        fd = fdselect->cache_fd;
+        break;
+      }
+
+      /* then, find the last range that doesn't start after the glyph */
+      {
+        FT_Byte*  p;
+        FT_UInt   min = 0;
+        FT_UInt   max = fdselect->range_count;
+        FT_ULong  first, limit;
+        FT_UInt   fd2;
+
+
+        while ( min < max )
+        {
+          FT_UInt  mid = min + ( max - min ) / 2;
+
+
+          p = fdselect->data + 6 * mid;
+          if ( glyph_index < FT_PEEK_ULONG( p ) )
+            max = mid;
+          else
+            min = mid + 1;
+        }
+
+        if ( !min )
+          break;
+
+        /* the next range or the sentinel holds the limit */
+        p     = fdselect->data + 6 * ( min - 1 );
+        first = FT_NEXT_ULONG( p );
+        fd2   = FT_NEXT_USHORT( p );
+        limit = FT_PEEK_ULONG( p );
+
+        if ( glyph_index < limit )
+        {
+          /* we support at most `CFF_MAX_CID_FONTS` (256) Font DICTs */
+          fd = (FT_Byte)FT_MIN( fd2, 0xFFU );
+
+          /* update cache */
+          fdselect->cache_first = (FT_UInt)first;
+          fdselect->cache_count = (FT_UInt)( limit - first );
+          fdselect->cache_fd    = fd;
+        }
       }
       break;
 

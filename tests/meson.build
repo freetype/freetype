@@ -148,6 +148,30 @@ test('issue-1494',
 
 ###
 
+cff2_fdselect_fonts = custom_target('cff2-fdselect-fonts',
+  output: [
+    'cff2-fdselect-3.otf',
+    'cff2-fdselect-4.otf',
+    'cff2-fdselect-4-large.otf',
+    'cff2-fdselect-4-empty.otf',
+  ],
+  command: [python_exe, files('cff2-fdselect/make-fonts.py'), '@OUTPUT@'],
+)
+
+test_cff2_fdselect = executable('cff2-fdselect',
+  files('cff2-fdselect/main.c'),
+  dependencies: freetype_dep,
+)
+
+test('cff2-fdselect',
+  test_cff2_fdselect,
+  depends: cff2_fdselect_fonts,
+  args: [cff2_fdselect_fonts[0], cff2_fdselect_fonts[1],
+         cff2_fdselect_fonts[2], cff2_fdselect_fonts[3]],
+  suite: 'regression')
+
+###
+
 test_psblues_overflow = executable('psblues-overflow',
   files([ 'psblues-overflow/main.c' ]),
   dependencies: freetype_dep,
