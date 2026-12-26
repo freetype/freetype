@@ -520,9 +520,9 @@
     /* save this for hinting seac accents */
     CF2_Fixed  hintOriginY = curY;
 
-    CF2_Stack  opStack = NULL;
-    FT_UInt    stackSize;
-    FT_Byte    op1;                       /* first opcode byte */
+    CF2_StackRec  opStackRec;
+    CF2_Stack     opStack = &opStackRec;
+    FT_Byte       op1;                    /* first opcode byte */
 
     CF2_F16Dot16  storage[CF2_STORAGE_SIZE];    /* for `put' and `get' */
     CF2_F16Dot16  flexStore[6];                 /* for Type 1 flex     */
@@ -530,12 +530,13 @@
     /* instruction limit; 20,000,000 matches Avalon */
     FT_UInt32  instructionLimit = 20000000UL;
 
-    CF2_ArrStackRec  subrStack;
+    /* max depth plus one for the charstring */
+    CF2_BufferRec  subrStack[CF2_MAX_SUBR + 1];
 
     FT_Bool     haveWidth;
-    CF2_Buffer  charstring = NULL;
+    CF2_Buffer  charstring;
 
-    CF2_Int  charstringIndex = -1;       /* initialize to empty */
+    CF2_Int  charstringIndex;
 
     /* TODO: placeholders for hint structures */
 
@@ -552,10 +553,6 @@
     FT_ZERO( &flexStore );
 
     /* initialize the remaining objects */
-    cf2_arrstack_init( &subrStack,
-                       memory,
-                       error,
-                       sizeof ( CF2_BufferRec ) );
     cf2_arrstack_init( &hStemHintArray,
                        memory,
                        error,
@@ -613,31 +610,23 @@
      *
      */
 
-    /* allocate an operand stack */
-    stackSize = font->isCFF2 ? cf2_getMaxstack( decoder )
-                             : CF2_OPERAND_STACK_SIZE;
-    opStack   = cf2_stack_init( memory, error, stackSize );
-
-    if ( !opStack )
-    {
-      lastError = FT_THROW( Out_Of_Memory );
-      goto exit;
-    }
+    /* initialize an operand stack */
+    cf2_stack_init( opStack,
+                    error,
+                    font->isCFF2 ? cf2_getMaxstack( decoder )
+                                 : CF2_OPERAND_STACK_SIZE );
 
     /* initialize subroutine stack by placing top level charstring as */
-    /* first element (max depth plus one for the charstring)          */
+    /* first element                                                  */
     /* Note: Caller owns and must finalize the first charstring.      */
     /*       Our copy of it does not change that requirement.         */
-    cf2_arrstack_setCount( &subrStack, CF2_MAX_SUBR + 1 );
-
-    charstring = (CF2_Buffer)cf2_arrstack_getBuffer( &subrStack );
+    charstring      = subrStack;
+    *charstring     = *buf;    /* structure copy     */
+    charstringIndex = 0;       /* entry is valid now */
 
     /* catch errors so far */
     if ( *error )
       goto exit;
-
-    *charstring     = *buf;    /* structure copy     */
-    charstringIndex = 0;       /* entry is valid now */
 
     /* main interpreter loop */
     while ( 1 )
@@ -1008,8 +997,8 @@
           FT_TRACE4(( "%s", op1 == cf2_cmdCALLGSUBR ? " callgsubr"
                                                     : " callsubr" ));
 
-          if ( ( !font->isT1 && charstringIndex >= CF2_MAX_SUBR )       ||
-               (  font->isT1 && charstringIndex >= T1_MAX_SUBRS_CALLS ) )
+          if ( charstringIndex >= CF2_MAX_SUBR                         ||
+               ( font->isT1 && charstringIndex >= T1_MAX_SUBRS_CALLS ) )
           {
             /* max subr plus one for charstring */
             lastError = FT_THROW( Invalid_Glyph_Format );
@@ -1017,10 +1006,7 @@
           }
 
           /* push our current CFF charstring region on subrStack */
-          charstring = (CF2_Buffer)
-                         cf2_arrstack_getPointer(
-                           &subrStack,
-                           (size_t)charstringIndex + 1 );
+          charstring = subrStack + charstringIndex + 1;
 
           /* set up the new CFF region and pointer */
           subrNum = cf2_stack_popInt( opStack );
@@ -1083,10 +1069,7 @@
         }
 
         /* restore position in previous charstring */
-        charstring = (CF2_Buffer)
-                       cf2_arrstack_getPointer(
-                         &subrStack,
-                         (CF2_UInt)--charstringIndex );
+        charstring = subrStack + --charstringIndex;
         continue;     /* do not clear the stack */
 
       case cf2_cmdESC:
@@ -2504,10 +2487,7 @@
             FT_TRACE4(( " return (leaving level %d)\n", charstringIndex ));
 
             /* restore position in previous charstring */
-            charstring = (CF2_Buffer)
-                           cf2_arrstack_getPointer(
-                             &subrStack,
-                             (CF2_UInt)--charstringIndex );
+            charstring = subrStack + --charstringIndex;
           }
           charstring->ptr = charstring->start;
 
@@ -3062,8 +3042,6 @@
     cf2_glyphpath_finalize( &glyphPath );
     cf2_arrstack_finalize( &vStemHintArray );
     cf2_arrstack_finalize( &hStemHintArray );
-    cf2_arrstack_finalize( &subrStack );
-    cf2_stack_free( opStack );
 
     FT_TRACE4(( "\n" ));
 

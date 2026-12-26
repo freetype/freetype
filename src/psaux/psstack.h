@@ -59,23 +59,24 @@ FT_BEGIN_HEADER
   } CF2_StackNumber;
 
 
+  /* the maximum of all formats, as given in the CFF2 specification */
+#define CF2_MAX_STACK_SIZE  513
+
+
   typedef struct  CF2_StackRec_
   {
-    FT_Memory         memory;
     FT_Error*         error;
-    CF2_StackNumber*  buffer;
     CF2_StackNumber*  top;
     FT_UInt           stackSize;
+    CF2_StackNumber   buffer[CF2_MAX_STACK_SIZE];
 
   } CF2_StackRec, *CF2_Stack;
 
 
-  FT_LOCAL( CF2_Stack )
-  cf2_stack_init( FT_Memory  memory,
+  FT_LOCAL( void )
+  cf2_stack_init( CF2_Stack  stack,
                   FT_Error*  error,
                   FT_UInt    stackSize );
-  FT_LOCAL( void )
-  cf2_stack_free( CF2_Stack  stack );
 
   FT_LOCAL( CF2_UInt )
   cf2_stack_count( CF2_Stack  stack );

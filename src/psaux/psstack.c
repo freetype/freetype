@@ -59,51 +59,15 @@
 #define FT_COMPONENT  cf2interp
 
 
-  /* Allocate and initialize an instance of CF2_Stack.       */
-  /* Note: This function returns NULL on error (does not set */
-  /* `error').                                               */
-  FT_LOCAL_DEF( CF2_Stack )
-  cf2_stack_init( FT_Memory  memory,
-                  FT_Error*  e,
+  /* Initialize an instance of CF2_Stack. */
+  FT_LOCAL_DEF( void )
+  cf2_stack_init( CF2_Stack  stack,
+                  FT_Error*  error,
                   FT_UInt    stackSize )
   {
-    FT_Error   error;        /* for FT_QNEW */
-    CF2_Stack  stack = NULL;
-
-
-    if ( FT_QNEW( stack ) )
-      return NULL;
-
-    stack->memory = memory;
-    stack->error  = e;
-
-    /* allocate the stack buffer */
-    if ( FT_QNEW_ARRAY( stack->buffer, stackSize ) )
-    {
-      FT_FREE( stack );
-      return NULL;
-    }
-
-    stack->stackSize = stackSize;
+    stack->error     = error;
+    stack->stackSize = FT_MIN( stackSize, CF2_MAX_STACK_SIZE );
     stack->top       = stack->buffer;     /* empty stack */
-
-    return stack;
-  }
-
-
-  FT_LOCAL_DEF( void )
-  cf2_stack_free( CF2_Stack  stack )
-  {
-    if ( stack )
-    {
-      FT_Memory  memory = stack->memory;
-
-      /* free the buffer */
-      FT_FREE( stack->buffer );
-
-      /* free the main structure */
-      FT_FREE( stack );
-    }
   }
 
 
