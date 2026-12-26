@@ -1014,6 +1014,7 @@
         FT_TRACE2(( "outerIndex[%lu] == %u out of range\n",
                     i,
                     outerIndex ));
+        FT_FRAME_EXIT();
         error = FT_THROW( Invalid_Table );
         goto Exit;
       }
@@ -1027,6 +1028,7 @@
         FT_TRACE2(( "innerIndex[%lu] == %u out of range\n",
                     i,
                     innerIndex ));
+        FT_FRAME_EXIT();
         error = FT_THROW( Invalid_Table );
           goto Exit;
       }
@@ -1037,6 +1039,14 @@
     FT_FRAME_EXIT();
 
   Exit:
+    /* don't leave a partially loaded map behind */
+    if ( error )
+    {
+      FT_FREE( map->innerIndex );
+      FT_FREE( map->outerIndex );
+      map->mapCount = 0;
+    }
+
     return error;
   }
 
