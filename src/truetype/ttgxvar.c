@@ -5022,13 +5022,21 @@
         FT_Bool   complete;
 
 
-        y_data   = ft_var_skippackeddeltas( x_data,
-                                            stream->limit,
-                                            n_points );
-        complete = FT_BOOL( y_data                                  &&
-                            ft_var_skippackeddeltas( y_data,
-                                                     stream->limit,
-                                                     n_points )     );
+        /* A delta takes at most three bytes (if it is alone in a run */
+        /* of words), so there is nothing to check if enough data     */
+        /* follows.                                                   */
+        if ( 6 * n_points <= (FT_UInt)( stream->limit - x_data ) )
+          complete = TRUE;
+        else
+        {
+          y_data   = ft_var_skippackeddeltas( x_data,
+                                              stream->limit,
+                                              n_points );
+          complete = FT_BOOL( y_data                                  &&
+                              ft_var_skippackeddeltas( y_data,
+                                                       stream->limit,
+                                                       n_points )     );
+        }
 
         if ( complete )
         {
