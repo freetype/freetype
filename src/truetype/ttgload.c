@@ -172,10 +172,15 @@
     TT_Get_HMetrics( face, glyph_index,
                      &left_bearing,
                      &advance_width );
-    TT_Get_VMetrics( face, glyph_index,
-                     loader->bbox.yMax,
-                     &top_bearing,
-                     &advance_height );
+#ifdef TT_CONFIG_OPTION_VARC
+    /* Only the outline of a component of a VARC glyph is used.  It */
+    /* isn't hinted, so the vertical metrics have no effect on it.  */
+    if ( !face->varc_loading_components )
+#endif
+      TT_Get_VMetrics( face, glyph_index,
+                       loader->bbox.yMax,
+                       &top_bearing,
+                       &advance_height );
 
     if ( FT_STREAM_SEEK( pos ) )
       return error;
@@ -2713,7 +2718,11 @@
 
 #endif /* TT_USE_BYTECODE_INTERPRETER */
 
-      error = compute_glyph_metrics( &loader, glyph_index );
+#ifdef TT_CONFIG_OPTION_VARC
+      /* only the outline of a component of a VARC glyph is used */
+      if ( !face->varc_loading_components )
+#endif
+        error = compute_glyph_metrics( &loader, glyph_index );
     }
 
     FT_TRACE1(( "  subglyphs = %u, contours = %hu, points = %hu,"

@@ -339,9 +339,13 @@
     }
 
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
-    if ( var                                     &&
-         ( FT_IS_VARIATION( &face->root )      ||
-           FT_IS_NAMED_INSTANCE( &face->root ) ) )
+    if ( ( FT_IS_VARIATION( &face->root )      ||
+           FT_IS_NAMED_INSTANCE( &face->root ) ) &&
+#ifdef TT_CONFIG_OPTION_VARC
+         /* only the outline of a component of a VARC glyph is used */
+         !face->varc_loading_components          &&
+#endif
+         var                                     )
     {
       FT_Face  f = FT_FACE( face );
       FT_Int   a = (FT_Int)*aadvance;

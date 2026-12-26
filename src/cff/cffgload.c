@@ -723,7 +723,18 @@
         if ( size && size->root.metrics.y_ppem < 24 )
           glyph->root.outline.flags |= FT_OUTLINE_HIGH_PRECISION;
 
-        has_hmetrics = FT_BOOL( face->horizontal.number_Of_HMetrics );
+        has_hmetrics      = FT_BOOL( face->horizontal.number_Of_HMetrics );
+        has_vertical_info = FT_BOOL( face->vertical_info                   &&
+                                     face->vertical.number_Of_VMetrics > 0 );
+
+#ifdef TT_CONFIG_OPTION_VARC
+        /* only the outline of a component of a VARC glyph is used */
+        if ( face->varc_loading_components )
+        {
+          has_hmetrics      = FALSE;
+          has_vertical_info = FALSE;
+        }
+#endif
 
         if ( has_hmetrics )
         {
@@ -752,9 +763,6 @@
         }
 
         glyph->root.internal->glyph_transformed = 0;
-
-        has_vertical_info = FT_BOOL( face->vertical_info                   &&
-                                     face->vertical.number_Of_VMetrics > 0 );
 
         /* get the vertical metrics from the vmtx table if we have one */
         if ( has_vertical_info )
@@ -851,6 +859,11 @@
           metrics->horiAdvance = FT_MulFix( metrics->horiAdvance, x_scale );
           metrics->vertAdvance = FT_MulFix( metrics->vertAdvance, y_scale );
         }
+
+#ifdef TT_CONFIG_OPTION_VARC
+        if ( face->varc_loading_components )
+          return FT_Err_Ok;
+#endif
 
         /* compute the other metrics */
         FT_Outline_Get_CBox( &glyph->root.outline, &cbox );

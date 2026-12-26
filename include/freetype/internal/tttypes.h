@@ -1481,7 +1481,8 @@ FT_BEGIN_HEADER
    *
    *   varc_loading_components ::
    *     Set while the driver loads the outline of a component of a 'VARC'
-   *     glyph.  It must not look up this component in the 'VARC' table.
+   *     glyph.  It must not look up this component in the 'VARC' table, and
+   *     it may skip everything that isn't needed for the outline.
    */
   typedef struct  TT_FaceRec_
   {

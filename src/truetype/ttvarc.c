@@ -3057,6 +3057,22 @@
     FT_Outline*   cur  = &gloader->current.outline;
 
 
+#ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
+    /* 'HVAR' and 'VVAR' are loaded as soon as the metrics of a glyph are  */
+    /* needed.  Those of a component aren't.  However, the deltas of its   */
+    /* phantom points, and thus the position of its outline, depend on the */
+    /* presence of these tables.                                           */
+    if ( face->doblend && face->blend && !face->blend->hvar_loaded )
+    {
+      FT_Int  dummy = 0;
+
+
+      (void)tt_hadvance_adjust( (FT_Face)face, 0, &dummy );
+      if ( face->vertical_info )
+        (void)tt_vadvance_adjust( (FT_Face)face, 0, &dummy );
+    }
+#endif
+
     /* The driver sets everything else that we need. */
     slot->format = FT_GLYPH_FORMAT_NONE;
     FT_ZERO( src );
