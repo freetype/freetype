@@ -3233,7 +3233,7 @@
     FT_Fixed*  parent_coords = NULL;
     FT_UInt    num_coords    = 0;
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
-    FT_Bool    static_axes   = FALSE;
+    FT_Bool    has_blend     = FALSE;
 #endif
 
     FT_Fixed  stack_new_coords[VARC_STACK_COORD_COUNT];
@@ -3260,6 +3260,13 @@
       /* for inheritance at depth 1                */
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
 
+      /* nothing to initialize if the blend has coordinates already */
+      if ( face->blend && face->blend->normalizedcoords )
+      {
+        context->num_font_coords = face->blend->num_axis;
+        has_blend                = TRUE;
+      }
+      else
       {
         FT_MM_Var*  master;
 
@@ -3287,7 +3294,7 @@
                                     NULL,
                                     NULL,
                                     NULL );
-            static_axes = TRUE;
+            has_blend = TRUE;
           }
         }
         error = FT_Err_Ok;  /* non-fatal */
@@ -3298,7 +3305,7 @@
         if ( !FT_NEW_ARRAY( context->font_coords,
                             context->num_font_coords ) )
         {
-          if ( static_axes )
+          if ( has_blend )
             FT_MEM_COPY( context->font_coords,
                          face->blend->normalizedcoords,
                          context->num_font_coords * sizeof ( FT_Fixed ) );
@@ -3322,7 +3329,7 @@
             context->current_coords     = context->font_coords;
             context->num_current_coords = context->num_font_coords;
 
-            if ( !static_axes )
+            if ( !has_blend )
             {
               /* Force blend initialization: allocate                */
               /* `normalizedcoords`, load 'gvar', etc.  This ensures */
