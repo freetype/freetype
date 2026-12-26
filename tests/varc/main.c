@@ -286,6 +286,51 @@ test_limits( FT_Library   library,
 }
 
 
+/* A `VARC' glyph gets its metrics like any other glyph. */
+static int
+test_metrics( FT_Library   library,
+              const char*  filename,
+              FT_UInt      glyph,
+              FT_Pos       delta )
+{
+  FT_Face  face;
+  FT_UInt  i;
+  int      ret = 0;
+
+
+  if ( FT_New_Face( library, filename, 0, &face ) )
+  {
+    fprintf( stderr, "Could not open file: %s\n", filename );
+    return 1;
+  }
+
+  for ( i = 0; i < 2; i++ )
+  {
+    FT_Glyph_Metrics*  metrics    = &face->glyph->metrics;
+    FT_Fixed           coordinate = (FT_Fixed)i * 0x10000L;
+
+
+    if ( ( FT_HAS_MULTIPLE_MASTERS( face )                         &&
+           FT_Set_Var_Design_Coordinates( face, 1, &coordinate ) ) ||
+         FT_Load_Glyph( face, glyph,
+                        FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING )    ||
+         metrics->horiAdvance != 500 + (FT_Pos)i * delta           ||
+         metrics->vertAdvance != 1000                              ||
+         metrics->vertBearingX != metrics->horiBearingX -
+                                    metrics->horiAdvance / 2       ||
+         metrics->vertBearingY != 780                              )
+    {
+      fprintf( stderr, "Unexpected metrics for glyph %u in %s\n",
+               glyph, filename );
+      ret = 1;
+    }
+  }
+
+  FT_Done_Face( face );
+  return ret;
+}
+
+
 int
 main( int     argc,
       char**  argv )
@@ -332,6 +377,13 @@ main( int     argc,
 
   if ( argc > 3 )
     ret |= test_limits( library, argv[3] );
+
+  if ( argc > 5 )
+  {
+    ret |= test_metrics( library, argv[4], 1, 100 );
+    ret |= test_metrics( library, argv[4], 2, 100 );
+    ret |= test_metrics( library, argv[5], 3, 0 );
+  }
 
   ret |= test_reset_without_axes( library, testdata_dir );
   ret |= test_value_conditions( library, testdata_dir );

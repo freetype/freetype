@@ -23,6 +23,24 @@ def read_tables(data):
     return tables
 
 
+def make_delta_store(deltas):
+    # One positive-axis region and one delta set per glyph, with implicit
+    # glyph-to-delta mapping.
+    count = len(deltas)
+    store = struct.pack(">HIHI", 1, 12, 1, 22)
+    store += struct.pack(">HHhhh", 1, 1, 0, 16384, 16384)
+    store += struct.pack(">4H", count, 1, 1, 0)
+    return store + struct.pack(">" + "h" * count, *deltas)
+
+
+def add_vertical_metrics(tables, bearings):
+    vhea = bytearray(tables[b"hhea"])
+    struct.pack_into(">H", vhea, 10, 1000)  # advanceHeightMax
+    struct.pack_into(">H", vhea, 34, len(bearings))
+    tables[b"vhea"] = bytes(vhea)
+    tables[b"vmtx"] = b"".join(struct.pack(">Hh", 1000, b) for b in bearings)
+
+
 def add_metrics(tables, vertical):
     # The component sets a private axis to a nonzero coordinate.  Loading
     # its metrics must parse an item variation store without an 'fvar'.
@@ -31,20 +49,11 @@ def add_metrics(tables, vertical):
     glyph_count, = struct.unpack_from(">H", tables[b"maxp"], 4)
     assert b"fvar" not in tables and axis_count == 1
 
-    # One positive-axis region and one delta set per glyph, with implicit
-    # glyph-to-delta mapping.  The component is glyph 2.
-    store = struct.pack(">HIHI", 1, 12, 1, 22)
-    store += struct.pack(">HHhhh", 1, 1, 0, 16384, 16384)
-    store += struct.pack(">4H", glyph_count, 1, 1, 0)
-    store += struct.pack(">" + "h" * glyph_count,
-                         *(25 if i == 2 else 0 for i in range(glyph_count)))
+    # The component is glyph 2.
+    store = make_delta_store([25 if i == 2 else 0 for i in range(glyph_count)])
     if vertical:
         tables[b"VVAR"] = struct.pack(">HH5I", 1, 0, 24, 0, 0, 0, 0) + store
-        vhea = bytearray(tables[b"hhea"])
-        struct.pack_into(">H", vhea, 10, 1000)  # advanceHeightMax
-        struct.pack_into(">H", vhea, 34, glyph_count)
-        tables[b"vhea"] = bytes(vhea)
-        tables[b"vmtx"] = struct.pack(">Hh", 1000, 0) * glyph_count
+        add_vertical_metrics(tables, [0] * glyph_count)
     else:
         tables[b"HVAR"] = struct.pack(">HH4I", 1, 0, 20, 0, 0, 0) + store
     return tables
@@ -86,7 +95,8 @@ def make_font(tables):
     tables[b"head"] = bytes(head)
     count = len(tables)
     power = 1 << (count.bit_length() - 1)
-    font = bytearray(struct.pack(">I4H", 0x10000, count, power * 16,
+    version = b"OTTO" if b"CFF2" in tables else b"\0\1\0\0"
+    font = bytearray(struct.pack(">4s4H", version, count, power * 16,
                                  power.bit_length() - 1, count * 16 - power * 16))
     font += bytes(16 * count)
     for index, (tag, data) in enumerate(sorted(tables.items())):
@@ -102,7 +112,8 @@ def make_font(tables):
 
 
 if __name__ == "__main__":
-    static, variable, hvar, vvar, limits = map(Path, sys.argv[1:])
+    static, variable, composite, cff2 = map(Path, sys.argv[1:5])
+    hvar, vvar, limits, metrics, metrics_cff2 = map(Path, sys.argv[5:])
     tables = read_tables(static.read_bytes())
     hvar.write_bytes(make_font(add_metrics(tables, False)))
     vvar.write_bytes(make_font(add_metrics(tables, True)))
@@ -110,3 +121,17 @@ if __name__ == "__main__":
     tables = read_tables(variable.read_bytes())
     tables[b"VARC"] = make_limit_table()
     limits.write_bytes(make_font(tables))
+
+    # Glyph 1 is a triangle between y = 0 and y = 100, glyph 2 a composite of
+    # it.  Both get 100 units wider along the axis, and both have their
+    # vertical origin at y = 880.  Glyph 2 has no bounding box in 'glyf'.
+    tables = read_tables(composite.read_bytes())
+    tables[b"HVAR"] = struct.pack(">HH4I", 1, 0, 20, 0, 0, 0)
+    tables[b"HVAR"] += make_delta_store([0, 100, 100])
+    add_vertical_metrics(tables, [880, 780, 880])
+    metrics.write_bytes(make_font(tables))
+
+    # In 'CFF2' fonts, the bearing refers to the outline.
+    tables = read_tables(cff2.read_bytes())
+    add_vertical_metrics(tables, [0, 0, 0, 780])
+    metrics_cff2.write_bytes(make_font(tables))

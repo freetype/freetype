@@ -16,8 +16,19 @@ test('issue-1063',
 ###
 
 varc_fonts = custom_target('varc-fonts',
-  input: files('data/varc-static-gvar.ttf', 'data/varc-value-conditions.ttf'),
-  output: ['varc-static-hvar.ttf', 'varc-static-vvar.ttf', 'varc-limits.ttf'],
+  input: files(
+    'data/varc-static-gvar.ttf',
+    'data/varc-value-conditions.ttf',
+    'data/varc-variation-store.ttf',
+    'data/varc-short-cff2.otf',
+  ),
+  output: [
+    'varc-static-hvar.ttf',
+    'varc-static-vvar.ttf',
+    'varc-limits.ttf',
+    'varc-metrics.ttf',
+    'varc-metrics.otf',
+  ],
   command: [python_exe, files('varc/make-fonts.py'), '@INPUT@', '@OUTPUT@'],
 )
 
@@ -30,7 +41,13 @@ test('varc',
   test_varc,
   env: test_env,
   depends: varc_fonts,
-  args: [varc_fonts[0], varc_fonts[1], varc_fonts[2]],
+  args: [
+    varc_fonts[0],
+    varc_fonts[1],
+    varc_fonts[2],
+    varc_fonts[3],
+    varc_fonts[4],
+  ],
   suite: 'regression')
 
 ###
