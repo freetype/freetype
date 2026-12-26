@@ -1280,9 +1280,11 @@
         /* keep track of how many axisList to deallocate on error */
         vstore->regionCount++;
 
+        region->axisCount = 0;
+
         for ( j = 0; j < vstore->axisCount; j++ )
         {
-          CFF_AxisCoords*  axis = &region->axisList[j];
+          CFF_AxisCoords*  axis;
 
           FT_Int  start, peak, end;
 
@@ -1292,14 +1294,24 @@
                FT_READ_SHORT( end )   )
             goto Exit;
 
-          /* immediately tag invalid ranges with special peak = 0 */
-          if ( ( start < 0 && end > 0 ) || start > peak || peak > end )
-            peak = 0;
+          /* an axis with a zero peak or an invalid range has no effect */
+          if ( peak == 0 || ( start < 0 && end > 0 ) ||
+               start > peak || peak > end            )
+            continue;
 
+          axis = &region->axisList[region->axisCount++];
+
+          axis->axisIndex  = j;
           axis->startCoord = FT_fdot14ToFixed( start );
           axis->peakCoord  = FT_fdot14ToFixed( peak );
           axis->endCoord   = FT_fdot14ToFixed( end );
         }
+
+        /* most regions depend on a few axes only */
+        if ( FT_QRENEW_ARRAY( region->axisList,
+                              vstore->axisCount,
+                              region->axisCount ) )
+          goto Exit;
       }
 
       /* use dataOffsetArray now to parse varData items */
@@ -1542,6 +1554,7 @@
       FT_UInt         j;
       FT_UInt         idx;
       CFF_VarRegion*  varRegion;
+      FT_Fixed        factor;
 
 
       /* default factor is always one */
@@ -1575,38 +1588,39 @@
 
       /* In the normal case, initialize each component to 1 */
       /* before inner loop.                                 */
-      blend->BV[master] = FT_FIXED_ONE; /* default */
+      factor = FT_FIXED_ONE; /* default */
 
       /* inner loop steps through axes in this region */
-      for ( j = 0; j < lenNDV; j++ )
+      for ( j = 0; j < varRegion->axisCount; j++ )
       {
-        CFF_AxisCoords*  axis = &varRegion->axisList[j];
+        CFF_AxisCoords*  axis  = &varRegion->axisList[j];
+        FT_Fixed         coord = NDV[axis->axisIndex];
 
 
         /* compute the scalar contribution of this axis */
-        /* with peak of 0 used for invalid axes         */
-        if ( axis->peakCoord == NDV[j] ||
-             axis->peakCoord == 0      )
+        if ( axis->peakCoord == coord )
           continue;
 
         /* ignore this region if coords are out of range */
-        else if ( NDV[j] <= axis->startCoord ||
-                  NDV[j] >= axis->endCoord   )
+        else if ( coord <= axis->startCoord ||
+                  coord >= axis->endCoord   )
         {
-          blend->BV[master] = 0;
+          factor = 0;
           break;
         }
 
         /* adjust proportionally */
-        else if ( NDV[j] < axis->peakCoord )
-          blend->BV[master] = FT_MulDiv( blend->BV[master],
-                                         NDV[j] - axis->startCoord,
-                                         axis->peakCoord - axis->startCoord );
-        else   /* NDV[j] > axis->peakCoord ) */
-          blend->BV[master] = FT_MulDiv( blend->BV[master],
-                                         axis->endCoord - NDV[j],
-                                         axis->endCoord - axis->peakCoord );
+        else if ( coord < axis->peakCoord )
+          factor = FT_MulDiv( factor,
+                              coord - axis->startCoord,
+                              axis->peakCoord - axis->startCoord );
+        else   /* coord > axis->peakCoord ) */
+          factor = FT_MulDiv( factor,
+                              axis->endCoord - coord,
+                              axis->endCoord - axis->peakCoord );
       }
+
+      blend->BV[master] = (FT_Int32)factor;
 
       FT_TRACE4(( ", %f ",
                   blend->BV[master] / 65536.0 ));

@@ -126,16 +126,20 @@ FT_BEGIN_HEADER
   /* contribution of one axis to a region */
   typedef struct  CFF_AxisCoords_
   {
+    FT_UInt   axisIndex;
     FT_Fixed  startCoord;
-    FT_Fixed  peakCoord;      /* zero peak means no effect (factor = 1) */
+    FT_Fixed  peakCoord;
     FT_Fixed  endCoord;
 
   } CFF_AxisCoords;
 
 
+  /* Axes with a peak of zero have no effect on a region (factor = 1); */
+  /* they are not in its list.                                         */
   typedef struct  CFF_VarRegion_
   {
-    CFF_AxisCoords*  axisList;      /* array of axisCount records */
+    FT_UInt          axisCount;     /* number of axes with an effect */
+    CFF_AxisCoords*  axisList;      /* array of axisCount records    */
 
   } CFF_VarRegion;
 
