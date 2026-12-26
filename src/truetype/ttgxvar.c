@@ -3478,14 +3478,10 @@
 
     if ( !face->blend )
     {
-      face->doblend = FALSE;
       for ( i = 0; i < num_coords; i++ )
         if ( coords[i] )
-	{
-	  face->doblend = TRUE;
-	  break;
-	}
-      if ( !face->doblend )
+          break;
+      if ( i == num_coords )
         goto Exit;
 
       if ( FT_SET_ERROR( TT_Get_MM_Var( FT_FACE( face ), NULL ) ) )
