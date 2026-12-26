@@ -89,6 +89,21 @@ def make_limit_table():
     return header + coverage + conditions + index
 
 
+def end_loca_early(tables):
+    # Use the 24-bit tables, and end 'LOCA' after glyph 1, the last glyph
+    # with an outline.
+    tables = tables.copy()
+    size = 4 if struct.unpack_from(">h", tables[b"head"], 50)[0] else 2
+    tables[b"GLYF"] = tables.pop(b"glyf")
+    tables[b"LOCA"] = tables.pop(b"loca")[:3 * size]
+    maxp = tables.pop(b"maxp")
+    tables[b"MAXP"] = maxp[:4] + b"\0" + maxp[4:]
+    hhea = tables.pop(b"hhea")
+    tables[b"HHEA"] = hhea[:34] + b"\0\0" + hhea[34:]
+    tables[b"HMTX"] = tables.pop(b"hmtx")
+    return tables
+
+
 def make_font(tables):
     head = bytearray(tables[b"head"])
     struct.pack_into(">I", head, 8, 0)
@@ -113,7 +128,7 @@ def make_font(tables):
 
 if __name__ == "__main__":
     static, variable, composite, cff2 = map(Path, sys.argv[1:5])
-    hvar, vvar, limits, metrics, metrics_cff2 = map(Path, sys.argv[5:])
+    hvar, vvar, limits, metrics, metrics_cff2, loca = map(Path, sys.argv[5:])
     tables = read_tables(static.read_bytes())
     hvar.write_bytes(make_font(add_metrics(tables, False)))
     vvar.write_bytes(make_font(add_metrics(tables, True)))
@@ -121,6 +136,7 @@ if __name__ == "__main__":
     tables = read_tables(variable.read_bytes())
     tables[b"VARC"] = make_limit_table()
     limits.write_bytes(make_font(tables))
+    loca.write_bytes(make_font(end_loca_early(tables)))
 
     # Glyph 1 is a triangle between y = 0 and y = 100, glyph 2 a composite of
     # it.  Both get 100 units wider along the axis, and both have their

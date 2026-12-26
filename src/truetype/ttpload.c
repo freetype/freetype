@@ -117,7 +117,10 @@
 
     face->num_locations = table_len >> shift;
 
-    if ( face->num_locations != (FT_ULong)face->root.num_glyphs + 1 )
+    /* `LOCA' has a glyph count of its own, which can be smaller than the */
+    /* number of glyphs; the glyphs after its end have no outline.        */
+    if ( !face->is_extended_glyf                                     &&
+         face->num_locations != (FT_ULong)face->root.num_glyphs + 1 )
     {
       FT_TRACE2(( "glyph count mismatch!  loca: %lu, maxp: %ld\n",
                   face->num_locations - 1, face->root.num_glyphs ));

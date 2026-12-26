@@ -28,6 +28,7 @@ varc_fonts = custom_target('varc-fonts',
     'varc-limits.ttf',
     'varc-metrics.ttf',
     'varc-metrics.otf',
+    'varc-short-loca.ttf',
   ],
   command: [python_exe, files('varc/make-fonts.py'), '@INPUT@', '@OUTPUT@'],
 )
@@ -47,6 +48,7 @@ test('varc',
     varc_fonts[2],
     varc_fonts[3],
     varc_fonts[4],
+    varc_fonts[5],
   ],
   suite: 'regression')
 

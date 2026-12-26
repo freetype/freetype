@@ -286,6 +286,55 @@ test_limits( FT_Library   library,
 }
 
 
+static int
+test_short_loca( FT_Library   library,
+                 const char*  filename )
+{
+  /* `LOCA' ends after glyph 1; glyphs 2 to 5 are in `VARC'. */
+  static const struct
+  {
+    FT_UInt  glyph;
+    FT_UInt  points;
+  } cases[] =
+  {
+    { 1,        3 },
+    { 2, 3 * 8192 },
+    { 6,        0 },
+    { 11,       0 }
+  };
+
+  FT_Face  face;
+  FT_UInt  i;
+  int      ret = 0;
+
+
+  if ( FT_New_Face( library, filename, 0, &face ) )
+    return 1;
+
+  if ( face->num_glyphs != 12 )
+  {
+    fprintf( stderr, "`LOCA' changed the glyph count of %s to %ld\n",
+             filename, face->num_glyphs );
+    ret = 1;
+  }
+
+  for ( i = 0; i < sizeof ( cases ) / sizeof ( cases[0] ); i++ )
+  {
+    if ( FT_Load_Glyph( face, cases[i].glyph,
+                        FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING )       ||
+         (FT_UInt)face->glyph->outline.n_points != cases[i].points )
+    {
+      fprintf( stderr, "Unexpected outline for glyph %u in %s\n",
+               cases[i].glyph, filename );
+      ret = 1;
+    }
+  }
+
+  FT_Done_Face( face );
+  return ret;
+}
+
+
 /* A `VARC' glyph gets its metrics like any other glyph. */
 static int
 test_metrics( FT_Library   library,
@@ -384,6 +433,9 @@ main( int     argc,
     ret |= test_metrics( library, argv[4], 2, 100 );
     ret |= test_metrics( library, argv[5], 3, 0 );
   }
+
+  if ( argc > 6 )
+    ret |= test_short_loca( library, argv[6] );
 
   ret |= test_reset_without_axes( library, testdata_dir );
   ret |= test_value_conditions( library, testdata_dir );
