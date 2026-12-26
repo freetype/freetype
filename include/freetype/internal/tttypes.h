@@ -1480,7 +1480,8 @@ FT_BEGIN_HEADER
    *     A context to manage recursion in the 'VARC' table.
    *
    *   varc_loading_components ::
-   *     Set if component checks for 'VARC' table handling can be skipped.
+   *     Set while the driver loads the outline of a component of a 'VARC'
+   *     glyph.  It must not look up this component in the 'VARC' table.
    */
   typedef struct  TT_FaceRec_
   {
@@ -1705,7 +1706,7 @@ FT_BEGIN_HEADER
     void*                 varc;
     /* Active recursion context. */
     void*                 varc_context;
-    /* Whether to skip VARC check for components. */
+    /* Whether the driver loads a component of a VARC glyph. */
     FT_Bool               varc_loading_components;
 #endif
 

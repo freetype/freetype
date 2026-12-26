@@ -427,6 +427,7 @@
 
 
       if ( face->varc                                    &&
+           !face->varc_loading_components                &&
            varc                                          &&
            varc->has_glyph( (FT_Face)face, glyph_index ) )
       {

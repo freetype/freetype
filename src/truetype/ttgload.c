@@ -2578,6 +2578,7 @@
 
     /* check for VARC glyphs */
     if ( face->varc                                           &&
+         !face->varc_loading_components                       &&
          tt_face_has_varc_glyph( (FT_Face)face, glyph_index ) )
     {
       FT_TRACE3(( "Loading VARC glyph\n" ));

@@ -3015,6 +3015,150 @@
   /**************************************************************************
    *
    * @Function:
+   *   tt_varc_add_outline
+   *
+   * @Description:
+   *   Load a component from the 'glyf' or 'CFF2' table and add its outline,
+   *   transformed as given by the recursion context, to a glyph loader.
+   *
+   * @Input:
+   *   face ::
+   *     The font face.  Its current glyph slot is used for loading.
+   *
+   *   context ::
+   *     The recursion context.
+   *
+   *   glyph_index ::
+   *     The glyph ID of the component.
+   *
+   *   load_flags ::
+   *     Loading flags.
+   *
+   * @InOut:
+   *   gloader ::
+   *     The glyph loader.
+   *
+   * @Return:
+   *   FreeType error code.  0 means success.  It isn't an error if the
+   *   component can't be loaded; it gets skipped.
+   */
+  static FT_Error
+  tt_varc_add_outline( TT_Face         face,
+                       TT_VarcContext  context,
+                       FT_GlyphLoader  gloader,
+                       FT_UInt         glyph_index,
+                       FT_Int32        load_flags )
+  {
+    FT_Error  error;
+
+    FT_GlyphSlot  slot = face->root.glyph;
+    FT_Size       size = face->root.size;
+    FT_Outline*   src  = &slot->outline;
+    FT_Outline*   cur  = &gloader->current.outline;
+
+
+    /* The driver sets everything else that we need. */
+    slot->format = FT_GLYPH_FORMAT_NONE;
+    FT_ZERO( src );
+
+    /* Call the driver directly: `FT_Load_Glyph` would also compute the */
+    /* advance and preset or even render the bitmap of the component.   */
+    face->varc_loading_components = TRUE;
+
+    error = face->root.driver->clazz->load_glyph( slot,
+                                                  size,
+                                                  glyph_index,
+                                                  load_flags           |
+                                                    FT_LOAD_NO_HINTING |
+                                                    FT_LOAD_NO_BITMAP  |
+                                                    FT_LOAD_NO_SVG     );
+
+    face->varc_loading_components = FALSE;
+
+    if ( !error && slot->format == FT_GLYPH_FORMAT_OUTLINE )
+      error = FT_Outline_Check( src );
+
+    if ( error )
+    {
+      FT_TRACE2(( "  component glyph %u failed (error 0x%x); skipped\n",
+                  glyph_index, error ));
+      return FT_Err_Ok;
+    }
+
+    if ( src->n_points == 0 )
+      return FT_Err_Ok;
+
+    /* ensure capacity in gloader with geometric growth */
+    error = FT_GLYPHLOADER_CHECK_POINTS( gloader,
+                                         src->n_points,
+                                         src->n_contours );
+    if ( error )
+      return error;
+
+    FT_ARRAY_COPY( cur->points, src->points, src->n_points );
+    FT_ARRAY_COPY( cur->tags, src->tags, src->n_points );
+    FT_ARRAY_COPY( cur->contours, src->contours, src->n_contours );
+
+    cur->n_points   = src->n_points;
+    cur->n_contours = src->n_contours;
+
+    /* `FT_LOAD_NO_RECURSE` implies `FT_LOAD_IGNORE_TRANSFORM`. */
+    if ( !( load_flags & FT_LOAD_NO_RECURSE ) )
+    {
+      FT_Matrix*  matrix = &context->parent_matrix;
+      FT_Vector*  delta  = &context->parent_delta;
+
+      FT_Pos  x_offset, y_offset;
+
+
+      if ( ( matrix->xy | matrix->yx ) ||
+           matrix->xx != 0x10000L      ||
+           matrix->yy != 0x10000L      )
+        FT_Outline_Transform( cur, matrix );
+
+      /* The matrix is dimensionless (16.16) and works in any coordinate  */
+      /* system.  The delta must match the outline's coordinate space:    */
+      /* 26.6 device pixels (scaled) or integer font units (NO_SCALE).    */
+      if ( load_flags & FT_LOAD_NO_SCALE )
+      {
+        x_offset = ( delta->x + 32 ) >> 6;
+        y_offset = ( delta->y + 32 ) >> 6;
+      }
+      else
+      {
+        FT_Fixed  x_scale = size->metrics.x_scale;
+        FT_Fixed  y_scale = size->metrics.y_scale;
+
+
+        /* Convert from 26.6 font units to 26.6 device pixels. */
+        /* 26.6 * 16.16 = 42.22; >> 22 gives 26.6.             */
+#ifdef FT_INT64
+        x_offset = (FT_Pos)( ADD_INT64( MUL_INT64( delta->x, x_scale ),
+                                        0x200000L ) >> 22 );
+        y_offset = (FT_Pos)( ADD_INT64( MUL_INT64( delta->y, y_scale ),
+                                        0x200000L ) >> 22 );
+#else
+        x_offset = FT_MulDiv( delta->x, x_scale, 0x400000L );
+        y_offset = FT_MulDiv( delta->y, y_scale, 0x400000L );
+#endif
+      }
+
+      if ( x_offset | y_offset )
+        FT_Outline_Translate( cur, x_offset, y_offset );
+    }
+
+    FT_GlyphLoader_Add( gloader );
+
+    FT_TRACE5(( "    appended %d points in %d contours\n",
+                src->n_points, src->n_contours ));
+
+    return FT_Err_Ok;
+  }
+
+
+  /**************************************************************************
+   *
+   * @Function:
    *   tt_face_load_varc_glyph
    *
    * @Description:
@@ -3069,10 +3213,6 @@
     FT_Fixed  stack_new_coords[VARC_STACK_COORD_COUNT];
     FT_UInt   stack_axis_indices[VARC_STACK_INDICES_COUNT];
     FT_Fixed  stack_axis_values[VARC_STACK_AXIS_COUNT];
-
-    FT_Matrix  saved_transform_matrix;
-    FT_Vector  saved_transform_delta;
-    FT_UInt    saved_transform_flags;
 
 
     if ( !varc )
@@ -3178,12 +3318,6 @@
 #endif /* TT_CONFIG_OPTION_GX_VAR_SUPPORT */
     }
 
-    /* Save the user's transform.  The top level restores it before     */
-    /* returning, so that `FT_Load_Glyph`'s post-processing applies it. */
-    saved_transform_matrix = face->root.internal->transform_matrix;
-    saved_transform_delta  = face->root.internal->transform_delta;
-    saved_transform_flags  = face->root.internal->transform_flags;
-
     /* get parent coords from context for delta evaluation */
     parent_coords = context->current_coords;
     num_coords    = context->num_current_coords;
@@ -3223,7 +3357,7 @@
 
       /* Allocate a reusable temp glyph slot for component loading. */
       /* `FT_New_GlyphSlot` prepends to `face->glyph` list, so      */
-      /* `FT_Load_Glyph` will load into this slot.                  */
+      /* `tt_varc_add_outline` will load into this slot.            */
       error = FT_New_GlyphSlot( (FT_Face)face, &temp_glyph );
       if ( error )
         goto Cleanup;
@@ -3233,7 +3367,6 @@
     while ( p < limit && context->num_components < TT_VARC_MAX_COMPONENTS )
     {
       TT_VarcComponentRec  component;
-      FT_GlyphSlot         component_slot;
 
       FT_Matrix  matrix;
       FT_Vector  offset;
@@ -3510,67 +3643,6 @@
       }
 #endif
 
-      /* Set composed VARC transform on face so `FT_Load_Glyph` applies    */
-      /* it.  The matrix is dimensionless (16.16) and works in any         */
-      /* coordinate system.  The delta must match the outline's coordinate */
-      /* space: 26.6 device pixels (scaled) or integer font units          */
-      /* (NO_SCALE).                                                       */
-      {
-        FT_Face_Internal  internal = face->root.internal;
-
-
-        internal->transform_matrix = composed_matrix;
-        internal->transform_flags  = 0;
-
-        if ( ( composed_matrix.xy | composed_matrix.yx ) ||
-             composed_matrix.xx != 0x10000L              ||
-             composed_matrix.yy != 0x10000L              )
-          internal->transform_flags |= 1;
-
-        if ( load_flags & FT_LOAD_NO_SCALE )
-        {
-          /* NO_SCALE: outline in integer font units */
-          internal->transform_delta.x = ( composed_delta.x + 32 ) >> 6;
-          internal->transform_delta.y = ( composed_delta.y + 32 ) >> 6;
-        }
-        else
-        {
-          FT_Size  size = face->root.size;
-
-
-          if ( size )
-          {
-            FT_Fixed  x_scale = size->metrics.x_scale;
-            FT_Fixed  y_scale = size->metrics.y_scale;
-
-
-            /* Convert from 26.6 font units to 26.6 device pixels. */
-            /* 26.6 * 16.16 = 42.22; >> 22 gives 26.6.             */
-#ifdef FT_INT64
-            internal->transform_delta.x =
-              (FT_Pos)( ADD_INT64( MUL_INT64( composed_delta.x, x_scale ),
-                                   0x200000L ) >> 22 );
-            internal->transform_delta.y =
-              (FT_Pos)( ADD_INT64( MUL_INT64( composed_delta.y, y_scale ),
-                                   0x200000L ) >> 22 );
-#else
-            internal->transform_delta.x =
-              FT_MulDiv( composed_delta.x, x_scale, 0x400000L );
-            internal->transform_delta.y =
-              FT_MulDiv( composed_delta.y, y_scale, 0x400000L );
-#endif
-          }
-          else
-          {
-            internal->transform_delta.x = ( composed_delta.x + 32 ) >> 6;
-            internal->transform_delta.y = ( composed_delta.y + 32 ) >> 6;
-          }
-        }
-
-        if ( internal->transform_delta.x | internal->transform_delta.y )
-          internal->transform_flags |= 2;
-      }
-
       /* A nested VARC glyph adds its components to our outline.  If it */
       /* is invalid or contains itself, use its own outline as for all  */
       /* other glyphs.                                                  */
@@ -3584,22 +3656,9 @@
           nested = FALSE;
       }
 
-      /* Load component.  Strip IGNORE_TRANSFORM so our VARC transform    */
-      /* is applied by `FT_Load_Glyph`'s post-processing.  Add NO_HINTING */
-      /* to avoid auto-fitter reentrancy: the auto-fitter initializes     */
-      /* per-face metrics lazily, and `FT_Set_Var_Blend_Coordinates`      */
-      /* (called below to change axis values) frees that state, causing   */
-      /* use-after-free if the auto-fitter was mid-initialization.        */
       if ( !nested )
-      {
-        FT_Int32  component_load_flags =
-                    ( load_flags & ~(FT_Int32)FT_LOAD_IGNORE_TRANSFORM ) |
-                    FT_LOAD_NO_HINTING;
-
-
-        error = FT_Load_Glyph( (FT_Face)face, component.gid,
-                                component_load_flags );
-      }
+        error = tt_varc_add_outline( face, context, gloader,
+                                     component.gid, load_flags );
 
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
       /* restore parent coordinates */
@@ -3620,56 +3679,10 @@
       context->parent_delta         = saved_parent_delta;
       context->has_parent_transform = saved_has_parent;
 
-      if ( nested )
-      {
-        tt_varc_free_component( face, &component );
-        if ( error )
-          goto Cleanup;  /* no memory, or too many points */
-        continue;
-      }
-
-      component_slot = face->root.glyph;
+      tt_varc_free_component( face, &component );
 
       if ( error )
-      {
-        FT_TRACE2(( "  component glyph %u failed (error 0x%x); skipped\n",
-                    component.gid, error ));
-        tt_varc_free_component( face, &component );
-        continue;  /* skip failed component, continue with others */
-      }
-
-      /* The driver loaded and scaled the glyph, then `FT_Load_Glyph` */
-      /* applied our composed transform.                              */
-      if ( component_slot->outline.n_points > 0 )
-      {
-        FT_Outline*  src = &component_slot->outline;
-        FT_Outline*  cur = &gloader->current.outline;
-
-
-        /* ensure capacity in gloader with geometric growth */
-        error = FT_GLYPHLOADER_CHECK_POINTS( gloader,
-                                             src->n_points,
-                                             src->n_contours );
-        if ( error )
-        {
-          tt_varc_free_component( face, &component );
-          goto Cleanup;
-        }
-
-        FT_ARRAY_COPY( cur->points, src->points, src->n_points );
-        FT_ARRAY_COPY( cur->tags, src->tags, src->n_points );
-        FT_ARRAY_COPY( cur->contours, src->contours, src->n_contours );
-
-        cur->n_points   = src->n_points;
-        cur->n_contours = src->n_contours;
-
-        FT_GlyphLoader_Add( gloader );
-
-        FT_TRACE5(( "    appended %d points in %d contours\n",
-                    src->n_points, src->n_contours ));
-      }
-
-      tt_varc_free_component( face, &component );
+        goto Cleanup;  /* no memory, or too many points */
     }
 
     /* Hand the loader's accumulated outline to the slot. */
@@ -3715,11 +3728,6 @@
         FT_FREE( context->font_coords );
       FT_FREE( context );
       face->varc_context = NULL;
-
-      /* Restore user's transform for `FT_Load_Glyph`'s post-processing. */
-      face->root.internal->transform_matrix = saved_transform_matrix;
-      face->root.internal->transform_delta  = saved_transform_delta;
-      face->root.internal->transform_flags  = saved_transform_flags;
     }
 
 #ifdef FT_DEBUG_LEVEL_TRACE
