@@ -46,6 +46,19 @@
 #include "pserror.h"
 
 
+  /**************************************************************************
+   *
+   * The macro FT_COMPONENT is used in trace mode.  It is an implicit
+   * parameter of the FT_TRACE() and FT_ERROR() macros, used to print/log
+   * messages during execution.
+   *
+   * The integers that `cf2_stack_pushIntegers` pushes belong to the trace
+   * of the interpreter.
+   */
+#undef  FT_COMPONENT
+#define FT_COMPONENT  cf2interp
+
+
   /* Allocate and initialize an instance of CF2_Stack.       */
   /* Note: This function returns NULL on error (does not set */
   /* `error').                                               */
@@ -130,6 +143,82 @@
     stack->top->u.r  = val;
     stack->top->type = CF2_NumberFixed;
     stack->top++;
+  }
+
+
+  /* Push the integers that come next in a charstring; `*cursor` is the */
+  /* current position in the charstring, and `limit` is its end.  Most  */
+  /* bytes of a charstring are integer operands, and pushing a run of   */
+  /* them here is much faster than a trip through the main loop of the  */
+  /* interpreter for each of them.                                      */
+  /*                                                                    */
+  /* Only the encodings of one and two bytes are handled; they are the  */
+  /* same in Type 1 and Type 2 charstrings.  The function stops at any  */
+  /* other byte, at a number that is cut short by `limit`, when the     */
+  /* stack is full, and after `maxCount` integers.  It never sets an    */
+  /* error: all these cases are left to the caller.  It advances the    */
+  /* cursor and returns the number of integers pushed.                  */
+  FT_LOCAL_DEF( CF2_UInt )
+  cf2_stack_pushIntegers( CF2_Stack        stack,
+                          const FT_Byte**  cursor,
+                          const FT_Byte*   limit,
+                          CF2_UInt         maxCount )
+  {
+    const FT_Byte*    p    = *cursor;
+    CF2_StackNumber*  top  = stack->top;
+    CF2_StackNumber*  last = stack->buffer + stack->stackSize;
+
+    CF2_UInt  count;
+
+
+    if ( (CF2_UInt)( last - top ) > maxCount )
+      last = top + maxCount;
+
+    while ( top < last && p < limit )
+    {
+      FT_Byte  b0 = *p;
+      CF2_Int  v;
+
+
+      if ( b0 >= 32 && b0 <= 246 )
+      {
+        /* -107 .. 107 */
+        v  = b0 - 139;
+        p += 1;
+      }
+
+      else if ( b0 >= 247 && b0 <= 254 && limit - p >= 2 )
+      {
+        if ( b0 <= 250 )
+        {
+          /* 108 .. 1131 */
+          v = ( b0 - 247 ) * 256 + p[1] + 108;
+        }
+        else
+        {
+          /* -1131 .. -108 */
+          v = -( ( b0 - 251 ) * 256 + p[1] ) - 108;
+        }
+
+        p += 2;
+      }
+
+      else
+        break;
+
+      FT_TRACE4(( " %d", v ));
+
+      top->u.i  = v;
+      top->type = CF2_NumberInt;
+      top++;
+    }
+
+    count = (CF2_UInt)( top - stack->top );
+
+    *cursor    = p;
+    stack->top = top;
+
+    return count;
   }
 
 

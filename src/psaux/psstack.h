@@ -86,6 +86,11 @@ FT_BEGIN_HEADER
   FT_LOCAL( void )
   cf2_stack_pushFixed( CF2_Stack  stack,
                        CF2_Fixed  val );
+  FT_LOCAL( CF2_UInt )
+  cf2_stack_pushIntegers( CF2_Stack        stack,
+                          const FT_Byte**  cursor,
+                          const FT_Byte*   limit,
+                          CF2_UInt         maxCount );
 
   FT_LOCAL( CF2_Int )
   cf2_stack_popInt( CF2_Stack  stack );

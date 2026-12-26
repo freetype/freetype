@@ -645,6 +645,17 @@
         FT_ASSERT( known_othersubr_result_cnt == 0 ||
                    result_cnt == 0                 );
 
+      /* Push a run of integer operands in one go.  An integer needs */
+      /* none of the checks below, except that no error is pending   */
+      /* and that the instruction limit is not reached; each integer */
+      /* counts as an instruction.  Whatever comes after the run     */
+      /* takes the normal path, as does a run that hits a limit.     */
+      if ( !*error && instructionLimit > 1 )
+        instructionLimit -= cf2_stack_pushIntegers( opStack,
+                                                    &charstring->ptr,
+                                                    charstring->end,
+                                                    instructionLimit - 1 );
+
       if ( cf2_buf_isEnd( charstring ) )
       {
         /* If we've reached the end of the charstring, simulate a */
