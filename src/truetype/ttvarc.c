@@ -3018,7 +3018,8 @@
    *   tt_face_load_varc_glyph
    *
    * @Description:
-   *   Load a VARC glyph into the glyph slot.
+   *   Load a VARC glyph into the glyph slot.  For a component of another
+   *   VARC glyph, add its outline to the ones already loaded.
    *
    * @Input:
    *   ftface ::
@@ -3177,10 +3178,8 @@
 #endif /* TT_CONFIG_OPTION_GX_VAR_SUPPORT */
     }
 
-    /* Save the face's current transform (user's transform at top level,   */
-    /* parent's VARC transform at recursive levels).  We restore or clear  */
-    /* this before returning so `FT_Load_Glyph`'s post-processing does the */
-    /* right thing.                                                        */
+    /* Save the user's transform.  The top level restores it before     */
+    /* returning, so that `FT_Load_Glyph`'s post-processing applies it. */
     saved_transform_matrix = face->root.internal->transform_matrix;
     saved_transform_delta  = face->root.internal->transform_delta;
     saved_transform_flags  = face->root.internal->transform_flags;
@@ -3210,23 +3209,25 @@
     FT_TRACE4(( "VARC glyph %u: nesting level %u, %u-byte record\n",
                 glyph_index, context->recursion_depth, record_size ));
 
-    /* Allocate a reusable temp glyph slot for component loading. */
-    /* `FT_New_GlyphSlot` prepends to `face->glyph` list, so      */
-    /* `FT_Load_Glyph` will load into this slot.  One slot per    */
-    /* recursion level suffices.                                  */
+    /* Accumulate into the slot's own loader, like the glyf composite */
+    /* path; the slot owns this storage and frees it on destruction.  */
+    /* All recursion levels add to the same outline.                  */
+    gloader = slot->internal->loader;
+
+    if ( context_owner )
     {
       FT_GlyphSlot  temp_glyph;
 
 
+      FT_GlyphLoader_Rewind( gloader );
+
+      /* Allocate a reusable temp glyph slot for component loading. */
+      /* `FT_New_GlyphSlot` prepends to `face->glyph` list, so      */
+      /* `FT_Load_Glyph` will load into this slot.                  */
       error = FT_New_GlyphSlot( (FT_Face)face, &temp_glyph );
       if ( error )
         goto Cleanup;
     }
-
-    /* Accumulate into the slot's own loader, like the glyf composite */
-    /* path; the slot owns this storage and frees it on destruction.  */
-    gloader = slot->internal->loader;
-    FT_GlyphLoader_Rewind( gloader );
 
     /* Keep the outline accumulated so far if we reach the limit. */
     while ( p < limit && context->num_components < TT_VARC_MAX_COMPONENTS )
@@ -3246,6 +3247,8 @@
       FT_Fixed*  new_coords;
       FT_Bool    new_coords_on_heap;
       FT_Bool    has_axis_override;
+
+      FT_Bool  nested;
 
 
       /* Count even components skipped by their condition. */
@@ -3568,12 +3571,26 @@
           internal->transform_flags |= 2;
       }
 
+      /* A nested VARC glyph adds its components to our outline.  If it */
+      /* is invalid or contains itself, use its own outline as for all  */
+      /* other glyphs.                                                  */
+      nested = FT_BOOL( component.gid < (FT_UInt)face->root.num_glyphs &&
+                        tt_face_has_varc_glyph( ftface, component.gid ) );
+      if ( nested )
+      {
+        error = tt_face_load_varc_glyph( ftface, glyph_slot,
+                                         component.gid, load_flags );
+        if ( FT_ERR_EQ( error, Invalid_Table ) )
+          nested = FALSE;
+      }
+
       /* Load component.  Strip IGNORE_TRANSFORM so our VARC transform    */
       /* is applied by `FT_Load_Glyph`'s post-processing.  Add NO_HINTING */
       /* to avoid auto-fitter reentrancy: the auto-fitter initializes     */
       /* per-face metrics lazily, and `FT_Set_Var_Blend_Coordinates`      */
       /* (called below to change axis values) frees that state, causing   */
       /* use-after-free if the auto-fitter was mid-initialization.        */
+      if ( !nested )
       {
         FT_Int32  component_load_flags =
                     ( load_flags & ~(FT_Int32)FT_LOAD_IGNORE_TRANSFORM ) |
@@ -3603,6 +3620,14 @@
       context->parent_delta         = saved_parent_delta;
       context->has_parent_transform = saved_has_parent;
 
+      if ( nested )
+      {
+        tt_varc_free_component( face, &component );
+        if ( error )
+          goto Cleanup;  /* no memory, or too many points */
+        continue;
+      }
+
       component_slot = face->root.glyph;
 
       if ( error )
@@ -3613,15 +3638,8 @@
         continue;  /* skip failed component, continue with others */
       }
 
-      /* `FT_Load_Glyph` already applied our composed transform.
-       *
-       * For base glyphs: the driver loaded and scaled, then
-       * `FT_Load_Glyph` applied our matrix + delta.
-       *
-       * For VARC sub-components: the recursive handler processed
-       * them and cleared the face transform before returning, so
-       * `FT_Load_Glyph`'s post-processing was a no-op.
-       */
+      /* The driver loaded and scaled the glyph, then `FT_Load_Glyph` */
+      /* applied our composed transform.                              */
       if ( component_slot->outline.n_points > 0 )
       {
         FT_Outline*  src = &component_slot->outline;
@@ -3655,6 +3673,7 @@
     }
 
     /* Hand the loader's accumulated outline to the slot. */
+    if ( context_owner )
     {
       FT_Outline*  base = &gloader->base.outline;
 
@@ -3672,18 +3691,18 @@
     error = FT_Err_Ok;
 
   Cleanup:
-    /* Free the temp glyph slot for this recursion level.             */
-    /* `face->root.glyph` points to the temp slot we allocated above; */
-    /* `FT_Done_GlyphSlot` removes it and restores the previous head. */
-    if ( face->root.glyph != glyph_slot )
-      FT_Done_GlyphSlot( face->root.glyph );
-
     /* pop from recursion stack */
     tt_varc_context_pop( context );
 
     /* clean up context if we own it */
     if ( context_owner )
     {
+      /* Free the temp glyph slot.  `face->root.glyph` points to the  */
+      /* temp slot we allocated above; `FT_Done_GlyphSlot` removes it */
+      /* and restores the previous head.                              */
+      if ( face->root.glyph != glyph_slot )
+        FT_Done_GlyphSlot( face->root.glyph );
+
 #ifdef TT_CONFIG_OPTION_GX_VAR_SUPPORT
       /* Restore font's original coordinates in case we bailed out */
       /* mid-component with overridden axis values still active.   */
@@ -3696,27 +3715,11 @@
         FT_FREE( context->font_coords );
       FT_FREE( context );
       face->varc_context = NULL;
-    }
 
-    /* Manage face transform for `FT_Load_Glyph`'s post-processing.    */
-    /* At top level: restore user's transform so it gets applied once. */
-    /* At recursive levels: clear to identity so the parent's          */
-    /* `FT_Load_Glyph` doesn't apply twice.                            */
-    if ( context_owner )
-    {
+      /* Restore user's transform for `FT_Load_Glyph`'s post-processing. */
       face->root.internal->transform_matrix = saved_transform_matrix;
       face->root.internal->transform_delta  = saved_transform_delta;
       face->root.internal->transform_flags  = saved_transform_flags;
-    }
-    else
-    {
-      face->root.internal->transform_matrix.xx = 0x10000L;
-      face->root.internal->transform_matrix.xy = 0;
-      face->root.internal->transform_matrix.yx = 0;
-      face->root.internal->transform_matrix.yy = 0x10000L;
-      face->root.internal->transform_delta.x   = 0;
-      face->root.internal->transform_delta.y   = 0;
-      face->root.internal->transform_flags     = 0;
     }
 
 #ifdef FT_DEBUG_LEVEL_TRACE
