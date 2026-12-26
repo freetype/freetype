@@ -780,11 +780,14 @@
             goto exit;
           }
 
-          /* check cached blend vector */
-          if ( font->cffload->blend_check_vector( &font->blend,
+          /* check cached blend vector; this is only necessary for */
+          /* the first `blend` of a charstring, since `vsindex` is */
+          /* not allowed after it, and the location stays the same */
+          if ( !font->blend.usedBV                                 &&
+               font->cffload->blend_check_vector( &font->blend,
                                                   font->vsindex,
                                                   font->lenNDV,
-                                                  font->NDV ) )
+                                                  font->NDV )      )
           {
             lastError = font->cffload->blend_build_vector( &font->blend,
                                                            font->vsindex,
