@@ -2286,8 +2286,21 @@
                           gvar_head.axisCount * gvar_head.globalCoordCount ) )
         goto Fail2;
 
+      /* Most shared tuples have a non-zero coordinate for one or two */
+      /* axes only.  For every tuple, record which axes these are, so */
+      /* that `ft_var_apply_shared_tuple` need not visit all axes.    */
+      if ( FT_QNEW_ARRAY( blend->tupleaxes,
+                          ( gvar_head.axisCount + 1U ) *
+                            gvar_head.globalCoordCount ) )
+        goto Fail2;
+
       for ( i = 0; i < gvar_head.globalCoordCount; i++ )
       {
+        FT_UShort*  axes     = blend->tupleaxes +
+                                 i * ( gvar_head.axisCount + 1U );
+        FT_UInt     num_axes = 0;
+
+
         FT_TRACE5(( "  [ " ));
         for ( j = 0; j < (FT_UInt)gvar_head.axisCount; j++ )
         {
@@ -2295,8 +2308,13 @@
             FT_fdot14ToFixed( FT_NEXT_SHORT( bytes ) );
           FT_TRACE5(( "%.5f ",
             (double)blend->tuplecoords[i * gvar_head.axisCount + j] / 65536 ));
+
+          if ( blend->tuplecoords[i * gvar_head.axisCount + j] )
+            axes[++num_axes] = (FT_UShort)j;
         }
         FT_TRACE5(( "]\n" ));
+
+        axes[0] = (FT_UShort)num_axes;
       }
 
       if ( FT_NEW_ARRAY( blend->tuplescalars,
@@ -2337,6 +2355,7 @@
   Fail:
     FT_FREE( blend->glyphoffsets );
     FT_FREE( blend->tuplecoords );
+    FT_FREE( blend->tupleaxes );
     blend->gv_glyphcnt = 0;
     goto Exit;
   }
@@ -2524,6 +2543,87 @@
           apply = FT_MulDiv( apply,
                              im_end_coords[i] - ncv,
                              im_end_coords[i] - tuple_coords[i] );
+      }
+    }
+
+    FT_TRACE6(( "    apply factor is %.5f\n", (double)apply / 65536 ));
+
+    return apply;
+  }
+
+
+  /**************************************************************************
+   *
+   * @Function:
+   *   ft_var_apply_shared_tuple
+   *
+   * @Description:
+   *   Figure out whether a shared tuple of the `gvar' table applies to
+   *   the current blend, and compute the scaling factor.  This gives the
+   *   same result as `ft_var_apply_tuple` for a tuple that is not an
+   *   intermediate one, but it only visits the axes for which the tuple
+   *   has a non-zero coordinate.
+   *
+   * @Input:
+   *   blend ::
+   *     Current blend information.
+   *
+   *   idx ::
+   *     The index of the shared tuple; it must be smaller than
+   *     `blend->tuplecount`.
+   *
+   * @Return:
+   *   An FT_Fixed value containing the scaling factor.
+   */
+  static FT_Fixed
+  ft_var_apply_shared_tuple( GX_Blend  blend,
+                             FT_UInt   idx )
+  {
+    FT_Fixed*   tuple_coords = blend->tuplecoords + idx * blend->num_axis;
+    FT_UShort*  axes         = blend->tupleaxes +
+                                 idx * ( blend->num_axis + 1 );
+    FT_UInt     num_axes     = *axes++;
+    FT_Fixed    apply        = 0x10000L;
+    FT_UInt     n;
+
+
+    for ( n = 0; n < num_axes; n++ )
+    {
+      FT_UInt   i    = axes[n];
+      FT_Fixed  peak = tuple_coords[i];
+      FT_Fixed  ncv  = blend->normalizedcoords[i];
+
+
+      FT_TRACE6(( "    axis %u coordinate %.5f:\n", i, (double)ncv / 65536 ));
+
+      if ( ncv == 0 )
+      {
+        FT_TRACE6(( "      axis coordinate is zero, stop\n" ));
+        apply = 0;
+        break;
+      }
+
+      if ( peak == ncv )
+      {
+        FT_TRACE6(( "      tuple coordinate %.5f fits perfectly\n",
+                    (double)peak / 65536 ));
+        /* `apply' does not change */
+        continue;
+      }
+
+      if ( ( peak > ncv && ncv > 0 ) ||
+           ( peak < ncv && ncv < 0 ) )
+      {
+        FT_TRACE6(( "      tuple coordinate %.5f fits\n",
+                    (double)peak / 65536 ));
+        apply = FT_MulDiv( apply, ncv, peak );
+      }
+      else
+      {
+        FT_TRACE6(( "      tuple coordinate %.5f is exceeded, stop\n",
+                    (double)peak / 65536 ));
+        apply = 0;
+        break;
       }
     }
 
@@ -4900,6 +5000,11 @@
           apply = scalar;
           goto apply_found;
         }
+
+        apply = ft_var_apply_shared_tuple(
+                  blend, tupleIndex & GX_TI_TUPLE_INDEX_MASK );
+        tupleScalars[tupleIndex & GX_TI_TUPLE_INDEX_MASK] = apply;
+        goto apply_found;
       }
 
       if ( tupleIndex & GX_TI_EMBEDDED_TUPLE_COORD )
@@ -5406,6 +5511,7 @@
 
       FT_FREE( blend->tuplescalars );
       FT_FREE( blend->tuplecoords );
+      FT_FREE( blend->tupleaxes );
       FT_FREE( blend->glyphoffsets );
       FT_FREE( blend );
 

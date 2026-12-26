@@ -259,6 +259,11 @@ FT_BEGIN_HEADER
    *     A one-dimensional array that holds the shared tuple
    *     scalars in the `gvar' table for current face coordinates.
    *
+   *   tupleaxes ::
+   *     A two-dimensional array that holds, for every shared tuple in the
+   *     `gvar' table, the number of axes with a non-zero coordinate,
+   *     followed by the indices of these axes in increasing order.
+   *
    *   gv_glyphcnt ::
    *     The number of glyphs handled in the `gvar' table.
    *
@@ -300,8 +305,9 @@ FT_BEGIN_HEADER
     GX_MVarTable    mvar_table;
 
     FT_UInt         tuplecount;
-    FT_Fixed*       tuplecoords;      /* tuplecoords[tuplecount][num_axis] */
-    FT_Fixed*       tuplescalars;     /* tuplescalars[tuplecount]          */
+    FT_Fixed*       tuplecoords;      /* tuplecoords[tuplecount][num_axis]   */
+    FT_Fixed*       tuplescalars;     /* tuplescalars[tuplecount]            */
+    FT_UShort*      tupleaxes;        /* tupleaxes[tuplecount][num_axis + 1] */
 
     FT_UInt         gv_glyphcnt;
     FT_Bool         gvar_is_extended;
