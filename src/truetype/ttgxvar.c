@@ -609,6 +609,10 @@
     axisMap_offset = FT_GET_ULONG();
     store_offset   = FT_GET_ULONG();
 
+    /* The functions called below seek and enter frames of their */
+    /* own.  Frames must not be nested, so leave ours first.     */
+    FT_FRAME_EXIT();
+
     if ( store_offset )
     {
       error = tt_var_load_item_variation_store(
@@ -616,7 +620,7 @@
                 table_offset + store_offset,
                 &table->itemStore );
       if ( error )
-        goto Exit;
+        return;
     }
 
     if ( axisMap_offset )
@@ -628,9 +632,10 @@
                 &table->itemStore,
                 table_len );
       if ( error )
-        goto Exit;
+        return;
     }
 
+    return;
 
   Exit:
     FT_FRAME_EXIT();
