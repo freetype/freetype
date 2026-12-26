@@ -882,7 +882,9 @@
 
 
     /* check whether initial map is constructed */
-    if ( !initialMap && !cf2_hintmap_isValid( hintmap->initialHintMap ) )
+    if ( font->hinted                                      &&
+         !initialMap                                       &&
+         !cf2_hintmap_isValid( hintmap->initialHintMap ) )
     {
       /* make recursive call with initialHintMap and temporary mask; */
       /* temporary mask will get all bits set, below */
@@ -916,6 +918,10 @@
     /* begin by clearing the map */
     cf2_arrstack_clear( &hintmap->edge );
     hintmap->lastIndex = 0;
+
+    /* `cf2_hintmap_map' doesn't use the edges if there is no hinting */
+    if ( !font->hinted )
+      goto Done;
 
     /* make a copy of the hint mask so we can modify it */
     tempHintMask = *hintMask;
@@ -1145,6 +1151,7 @@
       }
     }
 
+  Done:
     /* hint map is ready to use */
     hintmap->isValid = TRUE;
 
