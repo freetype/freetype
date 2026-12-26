@@ -348,6 +348,155 @@
   /**************************************************************************
    *
    * @Function:
+   *   ft_var_skippackeddeltas
+   *
+   * @Description:
+   *   Skip a set of deltas, checking that the data is complete.  This
+   *   accepts exactly the data that `ft_var_readpackeddeltas` accepts.
+   *
+   * @Input:
+   *   p ::
+   *     The start of the packed deltas.
+   *
+   *   limit ::
+   *     The end of the data.
+   *
+   *   delta_cnt ::
+   *     The number of deltas to be skipped.
+   *
+   * @Return:
+   *   The address of the first byte after the deltas, or `NULL` if the
+   *   data is too short.
+   */
+  static FT_Byte*
+  ft_var_skippackeddeltas( FT_Byte*  p,
+                           FT_Byte*  limit,
+                           FT_UInt   delta_cnt )
+  {
+    FT_UInt  runcnt, cnt;
+    FT_UInt  i = 0;
+
+
+    while ( i < delta_cnt )
+    {
+      if ( p >= limit )
+        goto Fail;
+
+      runcnt = FT_NEXT_BYTE( p );
+      cnt    = runcnt & GX_DT_DELTA_RUN_COUNT_MASK;
+
+      /* first point not included in run count */
+      cnt++;
+      if ( cnt > delta_cnt - i )
+        cnt = delta_cnt - i;
+
+      i += cnt;
+
+      if ( runcnt & GX_DT_DELTAS_ARE_ZERO )
+        continue;
+
+      if ( runcnt & GX_DT_DELTAS_ARE_WORDS )
+        cnt *= 2;
+
+      if ( cnt > (FT_UInt)( limit - p ) )
+        goto Fail;
+
+      p += cnt;
+    }
+
+    return p;
+
+  Fail:
+    FT_TRACE1(( "ft_var_skippackeddeltas: invalid table\n" ));
+
+    return NULL;
+  }
+
+
+  /**************************************************************************
+   *
+   * @Function:
+   *   ft_var_addpackeddeltas
+   *
+   * @Description:
+   *   Read a set of deltas, multiply them with a scaling factor, and add
+   *   the products to an array of sums.  This does the same as a call to
+   *   `ft_var_readpackeddeltas`, followed by
+   *
+   *   ```
+   *     sums[i] += FT_MulFix( deltas[i], apply );
+   *   ```
+   *
+   *   for all deltas, but it needs no array for the deltas, and it doesn't
+   *   touch the sums for runs of zero deltas.
+   *
+   *   Since a delta `d` is an integer, the product of `FT_intToFixed( d )`
+   *   and `apply` is a multiple of 0x10000; this means that the rounding
+   *   in `FT_MulFix` has no effect, and the result is exactly
+   *   `d * apply`.  This product fits into 32 bits since `d` has 16 bits,
+   *   and `apply` is never larger than 0x10000.
+   *
+   * @Input:
+   *   p ::
+   *     The start of the packed deltas.  There are no checks here: the
+   *     caller must make sure that the data is complete, for example
+   *     with `ft_var_skippackeddeltas`.
+   *
+   *   delta_cnt ::
+   *     The number of deltas to be read.
+   *
+   *   apply ::
+   *     The scaling factor of the tuple, in 16.16 format.
+   *
+   * @InOut:
+   *   sums ::
+   *     An array of `delta_cnt` sums of scaled deltas, in 16.16 format.
+   *
+   * @Return:
+   *   The address of the first byte after the deltas.
+   */
+  static FT_Byte*
+  ft_var_addpackeddeltas( FT_Byte*   p,
+                          FT_UInt    delta_cnt,
+                          FT_Fixed   apply,
+                          FT_Fixed*  sums )
+  {
+    FT_UInt  runcnt, cnt;
+    FT_UInt  i, j;
+
+
+    i = 0;
+    while ( i < delta_cnt )
+    {
+      runcnt = FT_NEXT_BYTE( p );
+      cnt    = runcnt & GX_DT_DELTA_RUN_COUNT_MASK;
+
+      /* first point not included in run count */
+      cnt++;
+      if ( cnt > delta_cnt - i )
+        cnt = delta_cnt - i;
+
+      if ( runcnt & GX_DT_DELTAS_ARE_ZERO )
+        i += cnt;
+      else if ( runcnt & GX_DT_DELTAS_ARE_WORDS )
+      {
+        for ( j = 0; j < cnt; j++ )
+          sums[i++] += FT_NEXT_SHORT( p ) * apply;
+      }
+      else
+      {
+        for ( j = 0; j < cnt; j++ )
+          sums[i++] += FT_NEXT_CHAR( p ) * apply;
+      }
+    }
+
+    return p;
+  }
+
+
+  /**************************************************************************
+   *
+   * @Function:
    *   ft_var_load_avar
    *
    * @Description:
@@ -4846,65 +4995,92 @@
         point_count = spoint_count;
       }
 
-      deltas_x = ft_var_readpackeddeltas( stream,
-                                          point_count == 0 ? n_points
-                                                           : point_count,
-                                          deltas_x_buf,
-                                          n_points );
-      deltas_y = ft_var_readpackeddeltas( stream,
-                                          point_count == 0 ? n_points
-                                                           : point_count,
-                                          deltas_y_buf,
-                                          n_points );
+      /* Deltas for all points are added to the sums while reading */
+      /* them (see below); otherwise we need them in arrays.       */
+      if ( points && points != ALL_POINTS )
+      {
+        deltas_x = ft_var_readpackeddeltas( stream,
+                                            point_count,
+                                            deltas_x_buf,
+                                            n_points );
+        deltas_y = ft_var_readpackeddeltas( stream,
+                                            point_count,
+                                            deltas_y_buf,
+                                            n_points );
+      }
 
-      if ( !points || !deltas_y || !deltas_x )
+      if ( !points )
         ; /* failure, ignore it */
 
       else if ( points == ALL_POINTS )
       {
+        /* This means that there are deltas for every point in the */
+        /* glyph.  As with deltas read into arrays, ignore the     */
+        /* tuple as a whole if its data is incomplete.             */
+        FT_Byte*  x_data = stream->cursor;
+        FT_Byte*  y_data;
+        FT_Bool   complete;
+
+
+        y_data   = ft_var_skippackeddeltas( x_data,
+                                            stream->limit,
+                                            n_points );
+        complete = FT_BOOL( y_data                                  &&
+                            ft_var_skippackeddeltas( y_data,
+                                                     stream->limit,
+                                                     n_points )     );
+
+        if ( complete )
+        {
 #ifdef FT_DEBUG_LEVEL_TRACE
-        int  count = 0;
+          int  count = 0;
+
+
+          /* the buffers for the deltas are not needed for this tuple; */
+          /* use them to save the old sums                             */
+          FT_ARRAY_COPY( deltas_x_buf, point_deltas_x, n_points );
+          FT_ARRAY_COPY( deltas_y_buf, point_deltas_y, n_points );
 #endif
 
-
-        FT_TRACE7(( "    point deltas:\n" ));
-
-        /* this means that there are deltas for every point in the glyph */
-        for ( j = 0; j < n_points; j++ )
-        {
-          FT_Fixed  old_point_delta_x = point_deltas_x[j];
-          FT_Fixed  old_point_delta_y = point_deltas_y[j];
-
-          FT_Fixed  point_delta_x = FT_MulFix( deltas_x[j], apply );
-          FT_Fixed  point_delta_y = FT_MulFix( deltas_y[j], apply );
-
-
-          point_deltas_x[j] = old_point_delta_x + point_delta_x;
-          point_deltas_y[j] = old_point_delta_y + point_delta_y;
+          y_data = ft_var_addpackeddeltas( x_data, n_points,
+                                           apply, point_deltas_x );
+          ft_var_addpackeddeltas( y_data, n_points,
+                                  apply, point_deltas_y );
 
 #ifdef FT_DEBUG_LEVEL_TRACE
-          if ( point_delta_x || point_delta_y )
+          FT_TRACE7(( "    point deltas:\n" ));
+
+          for ( j = 0; j < n_points; j++ )
           {
-            FT_TRACE7(( "      %u: (%f, %f) -> (%f, %f)\n",
-                        j,
-                        (double)( FT_intToFixed( outline->points[j].x ) +
-                                    old_point_delta_x ) / 65536,
-                        (double)( FT_intToFixed( outline->points[j].y ) +
-                                    old_point_delta_y ) / 65536,
-                        (double)( FT_intToFixed( outline->points[j].x ) +
-                                    point_deltas_x[j] ) / 65536,
-                        (double)( FT_intToFixed( outline->points[j].y ) +
-                                    point_deltas_y[j] ) / 65536 ));
-            count++;
+            FT_Fixed  old_point_delta_x = deltas_x_buf[j];
+            FT_Fixed  old_point_delta_y = deltas_y_buf[j];
+
+
+            if ( point_deltas_x[j] != old_point_delta_x ||
+                 point_deltas_y[j] != old_point_delta_y )
+            {
+              FT_TRACE7(( "      %u: (%f, %f) -> (%f, %f)\n",
+                          j,
+                          (double)( FT_intToFixed( outline->points[j].x ) +
+                                      old_point_delta_x ) / 65536,
+                          (double)( FT_intToFixed( outline->points[j].y ) +
+                                      old_point_delta_y ) / 65536,
+                          (double)( FT_intToFixed( outline->points[j].x ) +
+                                      point_deltas_x[j] ) / 65536,
+                          (double)( FT_intToFixed( outline->points[j].y ) +
+                                      point_deltas_y[j] ) / 65536 ));
+              count++;
+            }
           }
+
+          if ( !count )
+            FT_TRACE7(( "      none\n" ));
 #endif
         }
-
-#ifdef FT_DEBUG_LEVEL_TRACE
-        if ( !count )
-          FT_TRACE7(( "      none\n" ));
-#endif
       }
+
+      else if ( !deltas_y || !deltas_x )
+        ; /* failure, ignore it */
 
       else
       {
@@ -4980,13 +5156,14 @@
 #endif
       }
 
-      /* Only free deltas that fell back to a heap allocation; */
-      /* the common case reuses the pooled scratch buffers.    */
+      /* Only free arrays that fell back to a heap allocation; the  */
+      /* common case reuses the pooled scratch buffers, or it needs */
+      /* no arrays at all.                                          */
       if ( localpoints != ALL_POINTS && localpoints != local_points_buf )
         FT_FREE( localpoints );
-      if ( deltas_x != deltas_x_buf )
+      if ( deltas_x && deltas_x != deltas_x_buf )
         FT_FREE( deltas_x );
-      if ( deltas_y != deltas_y_buf )
+      if ( deltas_y && deltas_y != deltas_y_buf )
         FT_FREE( deltas_y );
 
       offsetToData += tupleDataSize;
