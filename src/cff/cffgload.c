@@ -438,43 +438,64 @@
                                   load_flags );
         if ( !error )
         {
-          SFNT_Service  sfnt = (SFNT_Service)face->sfnt;
+          SFNT_Service       sfnt    = (SFNT_Service)face->sfnt;
+          FT_Glyph_Metrics*  metrics = &glyph->root.metrics;
 
           FT_Short   sb;
           FT_UShort  advanceX = 0;
           FT_UShort  advanceY = 0;
           FT_BBox    bbox;
+          FT_Bool    has_vertical_info;
+          FT_Fixed   x_scale = 0x10000L;
+          FT_Fixed   y_scale = 0x10000L;
 
 
           FT_TRACE3(( "Successfully loaded VARC glyph\n" ));
+
+          has_vertical_info =
+            FT_BOOL( face->vertical_info                   &&
+                     face->vertical.number_Of_VMetrics > 0 );
 
           /* The outline comes from the VARC table, so the advance and  */
           /* metrics must be supplied here (`get_metrics` applies       */
           /* HVAR/VVAR).                                                */
           sfnt->get_metrics( face, FALSE, glyph_index, &sb, &advanceX );
-          sfnt->get_metrics( face, TRUE,  glyph_index, &sb, &advanceY );
+          if ( has_vertical_info )
+            sfnt->get_metrics( face, TRUE, glyph_index, &sb, &advanceY );
+          else if ( face->os2.version != 0xFFFFU )
+            advanceY = (FT_UShort)( face->os2.sTypoAscender -
+                                    face->os2.sTypoDescender );
+          else
+            advanceY = (FT_UShort)( face->horizontal.Ascender -
+                                    face->horizontal.Descender );
 
           glyph->root.linearHoriAdvance = advanceX;
           glyph->root.linearVertAdvance = advanceY;
 
-          FT_Outline_Get_CBox( &glyph->root.outline, &bbox );
-          glyph->root.metrics.horiBearingX = bbox.xMin;
-          glyph->root.metrics.horiBearingY = bbox.yMax;
-          glyph->root.metrics.width        = SUB_LONG( bbox.xMax, bbox.xMin );
-          glyph->root.metrics.height       = SUB_LONG( bbox.yMax, bbox.yMin );
+          if ( !( load_flags & FT_LOAD_NO_SCALE ) && size )
+          {
+            x_scale = size->root.metrics.x_scale;
+            y_scale = size->root.metrics.y_scale;
+          }
 
-          if ( ( load_flags & FT_LOAD_NO_SCALE ) || !size )
+          metrics->horiAdvance = FT_MulFix( advanceX, x_scale );
+          metrics->vertAdvance = FT_MulFix( advanceY, y_scale );
+
+          FT_Outline_Get_CBox( &glyph->root.outline, &bbox );
+          metrics->horiBearingX = bbox.xMin;
+          metrics->horiBearingY = bbox.yMax;
+          metrics->width        = SUB_LONG( bbox.xMax, bbox.xMin );
+          metrics->height       = SUB_LONG( bbox.yMax, bbox.yMin );
+
+          if ( has_vertical_info )
           {
-            glyph->root.metrics.horiAdvance = advanceX;
-            glyph->root.metrics.vertAdvance = advanceY;
+            metrics->vertBearingX = SUB_LONG( metrics->horiBearingX,
+                                              metrics->horiAdvance / 2 );
+            metrics->vertBearingY = FT_MulFix( sb, y_scale );
           }
-          else
-          {
-            glyph->root.metrics.horiAdvance =
-              FT_MulFix( advanceX, size->root.metrics.x_scale );
-            glyph->root.metrics.vertAdvance =
-              FT_MulFix( advanceY, size->root.metrics.y_scale );
-          }
+          else if ( load_flags & FT_LOAD_VERTICAL_LAYOUT )
+            ft_synthesize_vertical_metrics( metrics,
+                                            metrics->vertAdvance );
 
           return FT_Err_Ok;
         }
