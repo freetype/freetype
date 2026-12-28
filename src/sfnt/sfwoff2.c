@@ -1222,7 +1222,7 @@
       info->x_mins[i] = (FT_Short)x_min;
     }
 
-    info->glyf_table->dst_length = dest_offset - info->glyf_table->dst_offset;
+    info->glyf_table->dst_length = dest_offset - glyf_start;
     info->loca_table->dst_offset = dest_offset;
 
     /* `loca[n]' will be equal to the length of the `glyf' table. */
@@ -1655,6 +1655,9 @@
                                  info,
                                  memory ) )
             goto Fail;
+
+          /* Adjust to the value as set by `reconstruct_glyf`. */
+          table.dst_length = info->glyf_table->dst_length;
 
           FT_TRACE4(( "Checksum = %09lx.\n", checksum ));
         }
