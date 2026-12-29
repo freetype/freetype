@@ -167,7 +167,7 @@
   {
 
 #define TRICK_NAMES_MAX_CHARACTERS  19
-#define TRICK_NAMES_COUNT           20
+#define TRICK_NAMES_COUNT           27
 
     static const char trick_names[TRICK_NAMES_COUNT]
                                  [TRICK_NAMES_MAX_CHARACTERS + 1] =
@@ -183,8 +183,14 @@
          Windows 7) is an ordinary TTC with non-tricky subfonts.
        */
 
+      "cktr",               /* dftt-t8.ttf; version 1.00, 1992 */
+                            /* [DLJGyShoMedium] */
       "cpop",               /* dftt-p7.ttf; version 1.00, 1992 [DLJGyShoMedium] */
-      "DFGirl-W6-WIN-BF",   /* dftt-h6.ttf; version 1.00, 1993 */
+      "DFFangSong",         /* dftt-f5.ttf; version 1.00, 1993 */
+                            /* [DFFangSong-W4-WIN-BF] */
+      "DFGirl",             /* dftt-h6.ttf; version 1.00, 1993 */
+                            /* covers "DFGirl-W6-WIN-BF" and */
+                            /* "DFGirl-W4".."DFGirl-W8", version 2.00, 1995 */
       "DFGothic-EB",        /* DynaLab Inc. 1992-1995 */
       "DFGyoSho-Lt",        /* DynaLab Inc. 1992-1995 */
       "DFHei",              /* DynaLab Inc. 1992-1995 [DFHei-Bd-WIN-HK-BF] */
@@ -199,6 +205,16 @@
 
       "DFMing",             /* DynaLab Inc. 1992-1995 [DFMing-Md-WIN-HK-BF] */
                             /* covers "DFMing-Bd-HK-BF", maybe DynaLab Inc. */
+
+      "DFPSoZing",          /* DynaLab Inc. 1992-1995 [DFSoZing-W3-HK-BF] */
+      "DFSSong",            /* dfst-m3.ttf; Unicode 1.00, 1996 */
+                            /* [DFSSong-Lt-80-GB] */
+      "DFSung",             /* dfstd-m3.ttf; version 1.00, 1993 */
+                            /* [DFSung-W4-Estd-BF] */
+      "DFXingShu",          /* DynaLab Inc. 1992-1995 */
+                            /* [DFXingShu-Md-WIN-HK-BF] */
+      "DFYuan",             /* dftt-r3.ttf; version 1.00, 1993 */
+                            /* [DFYuan-Lt-WIN-BF] */
 
       "DLC",                /* dftt-m7.ttf; version 1.00, 1993 [DLCMingBold] */
                             /* dftt-f5.ttf; version 1.00, 1993 [DLCFongSung] */
@@ -304,7 +320,7 @@
   tt_check_trickyness_sfnt_ids( TT_Face  face )
   {
 #define TRICK_SFNT_IDS_PER_FACE   3
-#define TRICK_SFNT_IDS_NUM_FACES  31
+#define TRICK_SFNT_IDS_NUM_FACES  43
 
     static const tt_sfnt_id_rec sfnt_id[TRICK_SFNT_IDS_NUM_FACES]
                                        [TRICK_SFNT_IDS_PER_FACE] =
@@ -468,6 +484,66 @@
         { 0x122FEB0BUL, 0x00000350UL }, /* cvt  */
         { 0x7F10919AUL, 0x000070A9UL }, /* fpgm */
         { 0x7CD7E7B7UL, 0x0000025CUL }  /* prep */
+      },
+      { /* DFGirl-W4 */
+        { 0x11E5EAD4UL, 0x00000360UL }, /* cvt  */
+        { 0x2ABEA76BUL, 0x0000C1ACUL }, /* fpgm */
+        { 0x40E6D7CAUL, 0x00000082UL }  /* prep */
+      },
+      { /* DFGirl-W5 */
+        { 0x11E5EAD4UL, 0x00000360UL }, /* cvt  */
+        { 0x2ABEA76BUL, 0x0000C1ACUL }, /* fpgm */
+        { 0x49E6D7CAUL, 0x00000082UL }  /* prep */
+      },
+      { /* DFGirl-W6 */
+        { 0x11E5EAD4UL, 0x00000360UL }, /* cvt  */
+        { 0x2ABEA76BUL, 0x0000C1ACUL }, /* fpgm */
+        { 0x53E6D7CAUL, 0x00000082UL }  /* prep */
+      },
+      { /* DFGirl-W7 */
+        { 0x11E5EAD4UL, 0x00000360UL }, /* cvt  */
+        { 0x2ABEA76BUL, 0x0000C1ACUL }, /* fpgm */
+        { 0x5CE6D7CAUL, 0x00000082UL }  /* prep */
+      },
+      { /* DFGirl-W8 */
+        { 0x11E5EAD4UL, 0x00000360UL }, /* cvt  */
+        { 0x2ABEA76BUL, 0x0000C1ACUL }, /* fpgm */
+        { 0x66E6D7CAUL, 0x00000082UL }  /* prep */
+      },
+      { /* cktr / DFTT-T8.TTF */
+        { 0x08D2FC6CUL, 0x0000032CUL }, /* cvt  */
+        { 0x03E9785DUL, 0x0000C69DUL }, /* fpgm */
+        { 0x4C862CA9UL, 0x0000001EUL }  /* prep */
+      },
+      { /* DFXingShu-Md */
+        { 0x11E5EAD4UL, 0x00000350UL }, /* cvt  */
+        { 0x09DB7E09UL, 0x0000BEE3UL }, /* fpgm */
+        { 0xDDC6BA11UL, 0x00000088UL }  /* prep */
+      },
+      { /* DFSSong-Lt / dfst-m3.ttf */
+        { 0x0923F41AUL, 0x00000380UL }, /* cvt  */
+        { 0x6F942696UL, 0x0000CAC4UL }, /* fpgm */
+        { 0x54642651UL, 0x0000064FUL }  /* prep */
+      },
+      { /* DFSung-W4-Estd-BF / dfstd-m3.TTF */
+        { 0x1221EB04UL, 0x00000360UL }, /* cvt  */
+        { 0x42B1138FUL, 0x00008B38UL }, /* fpgm */
+        { 0x2E50044EUL, 0x00000CE6UL }  /* prep */
+      },
+      { /* DFFangSong-W4-WIN-BF / dftt-f5.ttf */
+        { 0x11E5EAD4UL, 0x00000360UL }, /* cvt  */
+        { 0xA95CA697UL, 0x0000A653UL }, /* fpgm */
+        { 0x53E6D7CAUL, 0x00000082UL }  /* prep */
+      },
+      { /* DFYuan-Lt-WIN-BF / dftt-r3.ttf */
+        { 0x1224EB13UL, 0x00000350UL }, /* cvt  */
+        { 0x0163AB8CUL, 0x0000A2B6UL }, /* fpgm */
+        { 0x73C07911UL, 0x000002C6UL }  /* prep */
+      },
+      { /* DFPSoZing-W3 / DFSoZing-W3-HK-BF */
+        { 0x11E5EAD4UL, 0x00000350UL }, /* cvt  */
+        { 0xCE56680EUL, 0x0000B976UL }, /* fpgm */
+        { 0xCD2EF936UL, 0x0000004FUL }  /* prep */
       }
     };
 
