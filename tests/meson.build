@@ -227,3 +227,18 @@ test('extended-metrics',
   suite: 'regression')
 
 # EOF
+
+###
+
+test_bdf_hash_collision = executable('bdf-hash-collision',
+  files([ 'bdf-hash-collision/main.c' ]),
+  dependencies: freetype_dep,
+)
+
+test('bdf-hash-collision',
+  test_bdf_hash_collision,
+  suite: 'regression',
+  # Loading 16384 hash-colliding BDF property names took several
+  # seconds with the old polynomial hash; it is sub-second now.
+  timeout: 10,
+)

@@ -47,16 +47,34 @@
 #define INITIAL_HT_SIZE  241
 
 
+  /*
+    FNV-1a with a final avalanche.
+
+      https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function
+
+    The previous polynomial hash (`res * 31 + c`) has trivially
+    constructible exact collisions: the two-byte blocks "Aa" and "BB"
+    contribute identically, so a BDF font could carry tens of thousands of
+    distinct property names that all hash to the same value, turning the
+    open-addressing probe in `hash_bucket` quadratic in the number of
+    properties.  The xor step breaks that algebraic family.
+   */
   static FT_ULong
   hash_str_lookup( FT_Hashkey*  key )
   {
-    const char*  kp  = key->str;
-    FT_ULong     res = 0;
+    const unsigned char*  kp  = (const unsigned char*)key->str;
+    FT_ULong              res = (FT_ULong)2166136261UL;
 
 
-    /* Mocklisp hash function. */
     while ( *kp )
-      res = ( res << 5 ) - res + (FT_ULong)*kp++;
+    {
+      res ^= (FT_ULong)*kp++;
+      res *= (FT_ULong)16777619UL;
+    }
+
+    res ^= res >> 16;
+    res *= (FT_ULong)0x7feb352dUL;
+    res ^= res >> 15;
 
     return res;
   }
@@ -69,11 +87,14 @@
     FT_ULong  res;
 
 
-    /* Mocklisp hash function. */
-    res = num & 0xFF;
-    res = ( res << 5 ) - res + ( ( num >>  8 ) & 0xFF );
-    res = ( res << 5 ) - res + ( ( num >> 16 ) & 0xFF );
-    res = ( res << 5 ) - res + ( ( num >> 24 ) & 0xFF );
+    /* Splitmix-style avalanche; see `hash_str_lookup` for why the */
+    /* old polynomial hash over the individual bytes is not used.  */
+    res  = num + (FT_ULong)0x9e3779b9UL;
+    res ^= res >> 16;
+    res *= (FT_ULong)0x7feb352dUL;
+    res ^= res >> 15;
+    res *= (FT_ULong)0x846ca68bUL;
+    res ^= res >> 16;
 
     return res;
   }
