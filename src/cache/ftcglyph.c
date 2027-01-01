@@ -103,23 +103,17 @@
   FT_LOCAL_DEF( FT_Error )
   ftc_gcache_init( FTC_Cache  cache )
   {
-    FTC_GCache  gcache = (FTC_GCache)cache;
-    FT_Error    error;
+    FTC_GCache        gcache = (FTC_GCache)cache;
+    FTC_GCacheClass   clazz = (FTC_GCacheClass)cache->org_class;
 
 
-    error = FTC_Cache_Init( cache );
-    if ( !error )
-    {
-      FTC_GCacheClass   clazz = (FTC_GCacheClass)cache->org_class;
+    FTC_MruList_Init( &gcache->families,
+                      clazz->family_class,
+                      0,  /* no maximum here! */
+                      cache,
+                      cache->memory );
 
-      FTC_MruList_Init( &gcache->families,
-                        clazz->family_class,
-                        0,  /* no maximum here! */
-                        cache,
-                        cache->memory );
-    }
-
-    return error;
+    return FTC_Cache_Init( cache );
   }
 
 
