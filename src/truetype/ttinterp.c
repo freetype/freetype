@@ -2275,7 +2275,7 @@
       exc->moveVector.x = exc->GS.freeVector.x * 4;
       exc->moveVector.y = exc->GS.freeVector.y * 4;
     }
-    else if ( -0x1555L < F_dot_P && F_dot_P < 0x1555L )
+    else if ( -0xCCCL < F_dot_P && F_dot_P < 0xCCCL )
     {
       /* prohibitively near-orthogonal; the empirical limit avoids */
       /* bad rendering in Palatino without negative consequences   */
