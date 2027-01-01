@@ -503,7 +503,7 @@
     if ( !library )
       return FT_THROW( Invalid_Library_Handle );
 
-    if ( !source || !target )
+    if ( !target || !source || !source->buffer )
       return FT_THROW( Invalid_Argument );
 
     memory = library->memory;
