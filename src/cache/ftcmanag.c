@@ -680,8 +680,6 @@
 
 
       cache->clazz.node_free( node, cache );
-      cache->slack++;
-      ftc_cache_resize( cache );
     }
   }
 
